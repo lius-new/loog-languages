@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "id": "loog.lang.go",
+  "version": "0.1.11",
+  "name": "Go Language",
+  "publisher": "Loog",
+  "description": "Syntax highlighting for Go.",
+  "categories": [
+    "Syntax Highlighting"
+  ],
+  "keywords": [
+    "go",
+    "syntax",
+    "tree-sitter"
+  ],
+  "license": "MIT",
+  "repository": "https://github.com/lius-new/loog-languages",
+  "icon": "icon.svg",
+  "readme": "README.md",
+  "changelog": "CHANGELOG.md",
+  "engines": {
+    "loog": ">=0.1.8"
+  },
+  "contributes": {
+    "highlight": [
+      {
+        "id": "loog.lang.go.grammar",
+        "path": "tree-sitter.json"
+      }
+    ]
+  }
+}

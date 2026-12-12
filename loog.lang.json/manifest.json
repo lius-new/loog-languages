@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "id": "loog.lang.json",
+  "version": "0.1.11",
+  "name": "JSON Language",
+  "publisher": "Loog",
+  "description": "Syntax highlighting for JSON.",
+  "categories": ["Syntax Highlighting"],
+  "keywords": ["json", "syntax", "tree-sitter"],
+  "license": "MIT",
+  "repository": "https://github.com/lius-new/loog-languages",
+  "icon": "icon.svg",
+  "readme": "README.md",
+  "changelog": "CHANGELOG.md",
+  "engines": { "loog": ">=0.1.8" },
+  "contributes": {
+    "highlight": [{ "id": "loog.lang.json.grammar", "path": "tree-sitter.json" }]
+  }
+}

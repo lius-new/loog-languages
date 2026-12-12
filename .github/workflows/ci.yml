@@ -1,0 +1,75 @@
+name: CI
+
+# Each folder is a complete project of its own, so each is tested and built on its own.
+# Only the folders a change touches are built; a change to the workflows, or a manual
+# run, builds all of them.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: Which folders
+    runs-on: ubuntu-latest
+    outputs:
+      folders: ${{ steps.plan.outputs.folders }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.sha }}
+        run: |
+          all=$(ls -d loog.lang.*/ | tr -d / | sort)
+          changed="$all"
+          if [[ "$EVENT" != workflow_dispatch && -n "$BASE" && "$BASE" != 0000000000000000000000000000000000000000 ]] \
+             && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            files=$(git diff --name-only "$BASE" "$HEAD")
+            if ! grep -q '^\.github/' <<<"$files"; then
+              changed=$(grep -o '^loog\.lang\.[^/]*' <<<"$files" | sort -u || true)
+            fi
+          fi
+          # Keep only folders that still exist.
+          folders=$(for f in $changed; do [[ -d "$f" ]] && echo "$f"; done | jq -R . | jq -sc .)
+          echo "folders=${folders:-[]}" >> "$GITHUB_OUTPUT"
+          echo "Folders: ${folders:-[]}"
+
+  build:
+    name: ${{ matrix.folder }}
+    needs: plan
+    if: needs.plan.outputs.folders != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        folder: ${{ fromJSON(needs.plan.outputs.folders) }}
+    defaults:
+      run:
+        working-directory: ${{ matrix.folder }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Release script tests
+        run: node --test scripts/register.test.mjs
+      - name: Build the package
+        run: node build.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-${{ matrix.folder }}
+          path: ${{ matrix.folder }}/dist/*.loogext
+          retention-days: 7
+          if-no-files-found: error

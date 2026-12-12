@@ -62,7 +62,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm ci --ignore-scripts --no-audit --no-fund
+      # The install scripts are needed: tree-sitter-cli downloads its program there.
+      - run: npm ci --no-audit --no-fund
       - name: Release script tests
         run: node --test scripts/register.test.mjs
       - name: Build the package

@@ -7,7 +7,7 @@
       "file-types": [
         "typ"
       ],
-      "highlights": "queries/typst/highlights.scm",
+      "highlights": ["queries/typst/highlights.scm", "queries/typst/loog.scm"],
       "injections": "queries/typst/injections.scm"
     }
   ]

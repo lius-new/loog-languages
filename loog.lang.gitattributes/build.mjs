@@ -15,7 +15,8 @@ const CONFIG = {
     "tree-sitter.json",
     "README.md",
     "CHANGELOG.md",
-    "icon.svg"
+    "icon.svg",
+    "queries/gitattributes/loog.scm"
   ],
   "sources": {
     "gitattributes": {

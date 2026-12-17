@@ -7,7 +7,11 @@
         "r",
         "rprofile"
       ],
-      "highlights": "queries/r/highlights.scm"
+      "highlights": [
+        "queries/r/loog-tokens.scm",
+        "queries/r/highlights.scm",
+        "queries/r/loog.scm"
+      ]
     }
   ]
 }

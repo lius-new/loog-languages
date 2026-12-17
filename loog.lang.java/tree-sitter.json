@@ -6,7 +6,11 @@
       "file-types": [
         "java"
       ],
-      "highlights": "queries/java/highlights.scm"
+      "highlights": [
+        "queries/java/loog-tokens.scm",
+        "queries/java/highlights.scm",
+        "queries/java/loog.scm"
+      ]
     }
   ]
 }

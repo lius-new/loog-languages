@@ -8,7 +8,11 @@
         "mts",
         "cts"
       ],
-      "highlights": "queries/typescript/highlights.scm"
+      "highlights": [
+        "queries/typescript/loog-tokens.scm",
+        "queries/typescript/highlights.scm",
+        "queries/typescript/loog.scm"
+      ]
     },
     {
       "name": "tsx",
@@ -16,7 +20,11 @@
       "file-types": [
         "tsx"
       ],
-      "highlights": "queries/tsx/highlights.scm"
+      "highlights": [
+        "queries/tsx/loog-tokens.scm",
+        "queries/tsx/highlights.scm",
+        "queries/tsx/loog.scm"
+      ]
     }
   ]
 }

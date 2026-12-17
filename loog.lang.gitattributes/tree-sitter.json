@@ -7,7 +7,7 @@
         "gitattributes",
         ".gitattributes"
       ],
-      "highlights": "queries/gitattributes/highlights.scm"
+      "highlights": ["queries/gitattributes/highlights.scm", "queries/gitattributes/loog.scm"]
     }
   ]
 }

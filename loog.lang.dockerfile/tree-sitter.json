@@ -7,7 +7,11 @@
         "dockerfile",
         "containerfile"
       ],
-      "highlights": "queries/dockerfile/highlights.scm"
+      "highlights": [
+        "queries/dockerfile/loog-tokens.scm",
+        "queries/dockerfile/highlights.scm",
+        "queries/dockerfile/loog.scm"
+      ]
     }
   ]
 }

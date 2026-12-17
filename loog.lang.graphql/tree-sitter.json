@@ -7,7 +7,11 @@
         "graphql",
         "gql"
       ],
-      "highlights": "queries/graphql/highlights.scm"
+      "highlights": [
+        "queries/graphql/loog-tokens.scm",
+        "queries/graphql/highlights.scm",
+        "queries/graphql/loog.scm"
+      ]
     }
   ]
 }

@@ -6,7 +6,11 @@
       "file-types": [
         "toml"
       ],
-      "highlights": "queries/toml/highlights.scm"
+      "highlights": [
+        "queries/toml/loog-tokens.scm",
+        "queries/toml/highlights.scm",
+        "queries/toml/loog.scm"
+      ]
     }
   ]
 }

@@ -8,7 +8,11 @@
         "pyi",
         "pyw"
       ],
-      "highlights": "queries/python/highlights.scm"
+      "highlights": [
+        "queries/python/loog-tokens.scm",
+        "queries/python/highlights.scm",
+        "queries/python/loog.scm"
+      ]
     }
   ]
 }

@@ -1,0 +1,10 @@
+--- a/queries/haskell/highlights.scm
++++ b/queries/haskell/highlights.scm
+@@ -375,7 +375,5 @@
+ 
+ (star) @type
+ 
+-(variable) @type
+-
+ (constructor) @constructor
+ 

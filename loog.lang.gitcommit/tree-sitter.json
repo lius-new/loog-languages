@@ -8,7 +8,7 @@
         "merge_msg",
         "tag_editmsg"
       ],
-      "highlights": "queries/gitcommit/highlights.scm"
+      "highlights": ["queries/gitcommit/highlights.scm", "queries/gitcommit/loog.scm"]
     }
   ]
 }

@@ -15,7 +15,9 @@ const CONFIG = {
     "tree-sitter.json",
     "README.md",
     "CHANGELOG.md",
-    "icon.svg"
+    "icon.svg",
+    "queries/erlang/loog-tokens.scm",
+    "queries/erlang/loog.scm"
   ],
   "sources": {
     "erlang": {

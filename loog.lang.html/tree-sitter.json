@@ -7,7 +7,10 @@
         "html",
         "htm"
       ],
-      "highlights": "queries/html/highlights.scm",
+      "highlights": [
+        "queries/html/highlights.scm",
+        "queries/html/loog.scm"
+      ],
       "injections": "queries/html/injections.scm"
     }
   ]

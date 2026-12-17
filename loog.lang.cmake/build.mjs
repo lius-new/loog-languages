@@ -15,7 +15,9 @@ const CONFIG = {
     "tree-sitter.json",
     "README.md",
     "CHANGELOG.md",
-    "icon.svg"
+    "icon.svg",
+    "queries/cmake/loog-tokens.scm",
+    "queries/cmake/loog.scm"
   ],
   "sources": {
     "cmake": {

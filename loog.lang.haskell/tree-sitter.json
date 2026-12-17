@@ -8,7 +8,11 @@
         "hs",
         "hs-boot"
       ],
-      "highlights": "queries/haskell/highlights.scm",
+      "highlights": [
+        "queries/haskell/loog-tokens.scm",
+        "queries/haskell/highlights.scm",
+        "queries/haskell/loog.scm"
+      ],
       "injections": "queries/haskell/injections.scm"
     }
   ]

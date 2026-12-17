@@ -6,7 +6,11 @@
       "file-types": [
         "dart"
       ],
-      "highlights": "queries/dart/highlights.scm"
+      "highlights": [
+        "queries/dart/loog-tokens.scm",
+        "queries/dart/highlights.scm",
+        "queries/dart/loog.scm"
+      ]
     }
   ]
 }

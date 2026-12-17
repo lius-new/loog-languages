@@ -10,7 +10,11 @@
         "gemfile",
         "rakefile"
       ],
-      "highlights": "queries/ruby/highlights.scm"
+      "highlights": [
+        "queries/ruby/loog-tokens.scm",
+        "queries/ruby/highlights.scm",
+        "queries/ruby/loog.scm"
+      ]
     }
   ]
 }

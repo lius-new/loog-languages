@@ -7,7 +7,11 @@
       "file-types": [
         "ml"
       ],
-      "highlights": "queries/ocaml/highlights.scm"
+      "highlights": [
+        "queries/ocaml/loog-tokens.scm",
+        "queries/ocaml/highlights.scm",
+        "queries/ocaml/loog.scm"
+      ]
     },
     {
       "name": "ocaml_interface",
@@ -16,7 +20,11 @@
       "file-types": [
         "mli"
       ],
-      "highlights": "queries/ocaml_interface/highlights.scm"
+      "highlights": [
+        "queries/ocaml_interface/loog-tokens.scm",
+        "queries/ocaml_interface/highlights.scm",
+        "queries/ocaml_interface/loog.scm"
+      ]
     }
   ]
 }

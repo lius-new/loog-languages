@@ -9,7 +9,11 @@
         "mjs",
         "cjs"
       ],
-      "highlights": "queries/javascript/highlights.scm"
+      "highlights": [
+        "queries/javascript/loog-tokens.scm",
+        "queries/javascript/highlights.scm",
+        "queries/javascript/loog.scm"
+      ]
     }
   ]
 }

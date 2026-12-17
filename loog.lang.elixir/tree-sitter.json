@@ -8,7 +8,11 @@
         "ex",
         "exs"
       ],
-      "highlights": "queries/elixir/highlights.scm",
+      "highlights": [
+        "queries/elixir/loog-tokens.scm",
+        "queries/elixir/highlights.scm",
+        "queries/elixir/loog.scm"
+      ],
       "injections": "queries/elixir/injections.scm"
     }
   ]

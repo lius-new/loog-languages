@@ -15,7 +15,9 @@ const CONFIG = {
     "tree-sitter.json",
     "README.md",
     "CHANGELOG.md",
-    "icon.svg"
+    "icon.svg",
+    "queries/c_sharp/loog-tokens.scm",
+    "queries/c_sharp/loog.scm"
   ],
   "sources": {
     "c-sharp": {

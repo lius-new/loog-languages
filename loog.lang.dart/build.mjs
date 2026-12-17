@@ -15,7 +15,9 @@ const CONFIG = {
     "tree-sitter.json",
     "README.md",
     "CHANGELOG.md",
-    "icon.svg"
+    "icon.svg",
+    "queries/dart/loog-tokens.scm",
+    "queries/dart/loog.scm"
   ],
   "sources": {
     "dart": {

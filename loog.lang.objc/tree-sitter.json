@@ -7,7 +7,11 @@
         "m",
         "mm"
       ],
-      "highlights": "queries/objc/highlights.scm"
+      "highlights": [
+        "queries/objc/loog-tokens.scm",
+        "queries/objc/highlights.scm",
+        "queries/objc/loog.scm"
+      ]
     }
   ]
 }

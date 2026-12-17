@@ -6,7 +6,11 @@
       "file-types": [
         "json5"
       ],
-      "highlights": "queries/json5/highlights.scm"
+      "highlights": [
+        "queries/json5/loog-tokens.scm",
+        "queries/json5/highlights.scm",
+        "queries/json5/loog.scm"
+      ]
     }
   ]
 }

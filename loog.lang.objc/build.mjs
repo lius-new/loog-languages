@@ -15,7 +15,9 @@ const CONFIG = {
     "tree-sitter.json",
     "README.md",
     "CHANGELOG.md",
-    "icon.svg"
+    "icon.svg",
+    "queries/objc/loog-tokens.scm",
+    "queries/objc/loog.scm"
   ],
   "sources": {
     "objc": {

@@ -6,7 +6,11 @@
       "file-types": [
         "rs"
       ],
-      "highlights": "queries/rust/highlights.scm",
+      "highlights": [
+        "queries/rust/loog-tokens.scm",
+        "queries/rust/highlights.scm",
+        "queries/rust/loog.scm"
+      ],
       "injections": "queries/rust/injections.scm"
     }
   ]

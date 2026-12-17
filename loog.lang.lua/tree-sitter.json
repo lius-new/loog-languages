@@ -6,7 +6,11 @@
       "file-types": [
         "lua"
       ],
-      "highlights": "queries/lua/highlights.scm"
+      "highlights": [
+        "queries/lua/loog-tokens.scm",
+        "queries/lua/highlights.scm",
+        "queries/lua/loog.scm"
+      ]
     }
   ]
 }

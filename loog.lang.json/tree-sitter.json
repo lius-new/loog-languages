@@ -10,7 +10,11 @@
         "geojson",
         "webmanifest"
       ],
-      "highlights": "queries/highlights.scm"
+      "highlights": [
+        "queries/loog-tokens.scm",
+        "queries/highlights.scm",
+        "queries/loog.scm"
+      ]
     }
   ]
 }

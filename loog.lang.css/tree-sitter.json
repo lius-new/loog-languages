@@ -6,7 +6,11 @@
       "file-types": [
         "css"
       ],
-      "highlights": "queries/css/highlights.scm"
+      "highlights": [
+        "queries/css/loog-tokens.scm",
+        "queries/css/highlights.scm",
+        "queries/css/loog.scm"
+      ]
     }
   ]
 }

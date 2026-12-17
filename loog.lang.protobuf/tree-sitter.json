@@ -6,7 +6,11 @@
       "file-types": [
         "proto"
       ],
-      "highlights": "queries/proto/highlights.scm"
+      "highlights": [
+        "queries/proto/loog-tokens.scm",
+        "queries/proto/highlights.scm",
+        "queries/proto/loog.scm"
+      ]
     }
   ]
 }

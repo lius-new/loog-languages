@@ -8,7 +8,11 @@
         "tf",
         "tfvars"
       ],
-      "highlights": "queries/hcl/highlights.scm"
+      "highlights": [
+        "queries/hcl/loog-tokens.scm",
+        "queries/hcl/highlights.scm",
+        "queries/hcl/loog.scm"
+      ]
     }
   ]
 }

@@ -8,7 +8,11 @@
         "psm1",
         "psd1"
       ],
-      "highlights": "queries/powershell/highlights.scm"
+      "highlights": [
+        "queries/powershell/loog-tokens.scm",
+        "queries/powershell/highlights.scm",
+        "queries/powershell/loog.scm"
+      ]
     }
   ]
 }

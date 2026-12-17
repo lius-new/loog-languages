@@ -15,7 +15,9 @@ const CONFIG = {
     "tree-sitter.json",
     "README.md",
     "CHANGELOG.md",
-    "icon.svg"
+    "icon.svg",
+    "queries/scala/loog-tokens.scm",
+    "queries/scala/loog.scm"
   ],
   "sources": {
     "scala": {

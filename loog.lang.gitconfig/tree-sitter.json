@@ -10,7 +10,11 @@
         "gitmodules",
         ".gitmodules"
       ],
-      "highlights": "queries/git_config/highlights.scm"
+      "highlights": [
+        "queries/git_config/loog-tokens.scm",
+        "queries/git_config/highlights.scm",
+        "queries/git_config/loog.scm"
+      ]
     }
   ]
 }

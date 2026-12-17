@@ -15,7 +15,9 @@ const CONFIG = {
     "tree-sitter.json",
     "README.md",
     "CHANGELOG.md",
-    "icon.svg"
+    "icon.svg",
+    "queries/fish/loog-tokens.scm",
+    "queries/fish/loog.scm"
   ],
   "sources": {
     "fish": {

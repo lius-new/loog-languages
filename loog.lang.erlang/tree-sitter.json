@@ -13,7 +13,11 @@
         "rebar.config",
         "sys.config"
       ],
-      "highlights": "queries/erlang/highlights.scm"
+      "highlights": [
+        "queries/erlang/loog-tokens.scm",
+        "queries/erlang/highlights.scm",
+        "queries/erlang/loog.scm"
+      ]
     }
   ]
 }

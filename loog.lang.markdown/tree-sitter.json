@@ -10,8 +10,8 @@
         "mdown",
         "mkd"
       ],
-      "highlights": "tree-sitter-markdown/queries/highlights.scm",
-      "injections": "tree-sitter-markdown/queries/injections.scm"
+      "highlights": ["tree-sitter-markdown/queries/highlights.scm", "tree-sitter-markdown/queries/loog.scm"],
+      "injections": ["tree-sitter-markdown/queries/injections.scm", "tree-sitter-markdown/queries/loog-injections.scm"]
     },
     {
       "name": "markdown_inline",

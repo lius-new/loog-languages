@@ -15,7 +15,9 @@ const CONFIG = {
     "tree-sitter.json",
     "README.md",
     "CHANGELOG.md",
-    "icon.svg"
+    "icon.svg",
+    "queries/haskell/loog-tokens.scm",
+    "queries/haskell/loog.scm"
   ],
   "sources": {
     "haskell": {
@@ -49,7 +51,9 @@ const CONFIG = {
       }
     }
   },
-  "patches": []
+  "patches": [
+    "patches/haskell-highlights.patch"
+  ]
 };
 
 const here = import.meta.dirname;

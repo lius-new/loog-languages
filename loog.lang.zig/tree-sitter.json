@@ -6,7 +6,11 @@
       "file-types": [
         "zig"
       ],
-      "highlights": "queries/zig/highlights.scm"
+      "highlights": [
+        "queries/zig/loog-tokens.scm",
+        "queries/zig/highlights.scm",
+        "queries/zig/loog.scm"
+      ]
     }
   ]
 }

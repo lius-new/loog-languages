@@ -6,7 +6,11 @@
       "file-types": [
         "cs"
       ],
-      "highlights": "queries/c_sharp/highlights.scm"
+      "highlights": [
+        "queries/c_sharp/loog-tokens.scm",
+        "queries/c_sharp/highlights.scm",
+        "queries/c_sharp/loog.scm"
+      ]
     }
   ]
 }

@@ -7,7 +7,11 @@
         "scala",
         "sc"
       ],
-      "highlights": "queries/scala/highlights.scm"
+      "highlights": [
+        "queries/scala/loog-tokens.scm",
+        "queries/scala/highlights.scm",
+        "queries/scala/loog.scm"
+      ]
     }
   ]
 }

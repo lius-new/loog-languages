@@ -6,7 +6,11 @@
       "file-types": [
         "fish"
       ],
-      "highlights": "queries/fish/highlights.scm"
+      "highlights": [
+        "queries/fish/loog-tokens.scm",
+        "queries/fish/highlights.scm",
+        "queries/fish/loog.scm"
+      ]
     }
   ]
 }

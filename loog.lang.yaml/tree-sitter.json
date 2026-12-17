@@ -7,7 +7,11 @@
         "yaml",
         "yml"
       ],
-      "highlights": "queries/yaml/highlights.scm"
+      "highlights": [
+        "queries/yaml/loog-tokens.scm",
+        "queries/yaml/highlights.scm",
+        "queries/yaml/loog.scm"
+      ]
     }
   ]
 }

@@ -6,7 +6,11 @@
       "file-types": [
         "jl"
       ],
-      "highlights": "queries/julia/highlights.scm"
+      "highlights": [
+        "queries/julia/loog-tokens.scm",
+        "queries/julia/highlights.scm",
+        "queries/julia/loog.scm"
+      ]
     }
   ]
 }

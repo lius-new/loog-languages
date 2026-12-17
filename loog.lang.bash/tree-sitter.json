@@ -4,8 +4,17 @@
       "name": "bash",
       "scope": "source.bash",
       "path": ".",
-      "file-types": ["sh", "bash", ".bashrc", ".bash_profile"],
-      "highlights": "queries/highlights.scm"
+      "file-types": [
+        "sh",
+        "bash",
+        ".bashrc",
+        ".bash_profile"
+      ],
+      "highlights": [
+        "queries/loog-tokens.scm",
+        "queries/highlights.scm",
+        "queries/loog.scm"
+      ]
     }
   ]
 }

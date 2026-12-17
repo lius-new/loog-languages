@@ -16,7 +16,8 @@ const CONFIG = {
     "README.md",
     "CHANGELOG.md",
     "icon.svg",
-    "queries/typst/injections.scm"
+    "queries/typst/injections.scm",
+    "queries/typst/loog.scm"
   ],
   "sources": {
     "typst": {

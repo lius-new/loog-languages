@@ -15,7 +15,11 @@ const CONFIG = {
     "tree-sitter.json",
     "README.md",
     "CHANGELOG.md",
-    "icon.svg"
+    "icon.svg",
+    "queries/ocaml/loog-tokens.scm",
+    "queries/ocaml/loog.scm",
+    "queries/ocaml_interface/loog-tokens.scm",
+    "queries/ocaml_interface/loog.scm"
   ],
   "sources": {
     "ocaml": {

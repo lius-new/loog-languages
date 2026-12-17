@@ -15,7 +15,9 @@ const CONFIG = {
     "tree-sitter.json",
     "README.md",
     "CHANGELOG.md",
-    "icon.svg"
+    "icon.svg",
+    "queries/kotlin/loog-tokens.scm",
+    "queries/kotlin/loog.scm"
   ],
   "sources": {
     "kotlin": {

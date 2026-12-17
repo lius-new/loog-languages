@@ -6,7 +6,10 @@
       "file-types": [
         "svelte"
       ],
-      "highlights": "queries/svelte/highlights.scm",
+      "highlights": [
+        "queries/svelte/highlights.scm",
+        "queries/svelte/loog.scm"
+      ],
       "injections": "queries/svelte/injections.scm"
     }
   ]

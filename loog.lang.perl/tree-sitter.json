@@ -8,7 +8,11 @@
         "pm",
         "t"
       ],
-      "highlights": "queries/perl/highlights.scm"
+      "highlights": [
+        "queries/perl/loog-tokens.scm",
+        "queries/perl/highlights.scm",
+        "queries/perl/loog.scm"
+      ]
     }
   ]
 }

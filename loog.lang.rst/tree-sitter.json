@@ -6,7 +6,7 @@
       "file-types": [
         "rst"
       ],
-      "highlights": "queries/rst/highlights.scm"
+      "highlights": ["queries/rst/highlights.scm", "queries/rst/loog.scm"]
     }
   ]
 }

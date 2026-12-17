@@ -10,7 +10,7 @@
         "xsl",
         "xslt"
       ],
-      "highlights": "queries/xml/highlights.scm"
+      "highlights": ["queries/xml/highlights.scm", "queries/xml/loog.scm"]
     }
   ]
 }

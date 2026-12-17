@@ -11,7 +11,11 @@
         "hh",
         "hxx"
       ],
-      "highlights": "queries/cpp/highlights.scm"
+      "highlights": [
+        "queries/cpp/loog-tokens.scm",
+        "queries/cpp/highlights.scm",
+        "queries/cpp/loog.scm"
+      ]
     }
   ]
 }

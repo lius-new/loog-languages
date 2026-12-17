@@ -7,7 +7,11 @@
         "php",
         "phtml"
       ],
-      "highlights": "queries/php/highlights.scm"
+      "highlights": [
+        "queries/php/loog-tokens.scm",
+        "queries/php/highlights.scm",
+        "queries/php/loog.scm"
+      ]
     }
   ]
 }

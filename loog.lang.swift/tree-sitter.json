@@ -6,7 +6,11 @@
       "file-types": [
         "swift"
       ],
-      "highlights": "queries/swift/highlights.scm"
+      "highlights": [
+        "queries/swift/loog-tokens.scm",
+        "queries/swift/highlights.scm",
+        "queries/swift/loog.scm"
+      ]
     }
   ]
 }

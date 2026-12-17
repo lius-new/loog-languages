@@ -15,7 +15,8 @@ const CONFIG = {
     "tree-sitter.json",
     "README.md",
     "CHANGELOG.md",
-    "icon.svg"
+    "icon.svg",
+    "queries/svelte/loog.scm"
   ],
   "sources": {
     "svelte": {
@@ -51,8 +52,8 @@ const CONFIG = {
         }
       ],
       "captureMap": {
-        "text": "string",
-        "text.literal": "string"
+        "text": "embedded",
+        "text.literal": "embedded"
       }
     }
   },

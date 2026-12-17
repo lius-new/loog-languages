@@ -6,7 +6,10 @@
       "file-types": [
         "vue"
       ],
-      "highlights": "queries/vue/highlights.scm",
+      "highlights": [
+        "queries/vue/highlights.scm",
+        "queries/vue/loog.scm"
+      ],
       "injections": "queries/vue/injections.scm"
     }
   ]

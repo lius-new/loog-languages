@@ -7,7 +7,11 @@
         "cmakelists.txt",
         "cmake"
       ],
-      "highlights": "queries/cmake/highlights.scm"
+      "highlights": [
+        "queries/cmake/loog-tokens.scm",
+        "queries/cmake/highlights.scm",
+        "queries/cmake/loog.scm"
+      ]
     }
   ]
 }

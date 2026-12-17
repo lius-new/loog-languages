@@ -6,7 +6,11 @@
       "file-types": [
         "go"
       ],
-      "highlights": "queries/go/highlights.scm"
+      "highlights": [
+        "queries/go/loog-tokens.scm",
+        "queries/go/highlights.scm",
+        "queries/go/loog.scm"
+      ]
     }
   ]
 }

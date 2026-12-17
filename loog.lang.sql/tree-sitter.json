@@ -6,7 +6,11 @@
       "file-types": [
         "sql"
       ],
-      "highlights": "queries/sql/highlights.scm"
+      "highlights": [
+        "queries/sql/loog-tokens.scm",
+        "queries/sql/highlights.scm",
+        "queries/sql/loog.scm"
+      ]
     }
   ]
 }

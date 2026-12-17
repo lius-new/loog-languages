@@ -14,7 +14,7 @@ const SOURCE = {
   revision: 'a06c2e4415e9bc0346c6b86d401879ffb44058f7',
   sha256: '879e8951ea2cc82455407e3eda0293319657ec53e83191e0fb5a67430d10d804',
 };
-const FILES = ['manifest.json', 'tree-sitter.json', 'README.md', 'CHANGELOG.md', 'icon.svg'];
+const FILES = ['manifest.json', 'tree-sitter.json', 'README.md', 'CHANGELOG.md', 'icon.svg', 'queries/loog-tokens.scm', 'queries/loog.scm'];
 
 const here = import.meta.dirname;
 const manifest = JSON.parse(fs.readFileSync(path.join(here, 'manifest.json'), 'utf8'));

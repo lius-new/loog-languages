@@ -8,7 +8,11 @@
         "nginx",
         "nginx.conf"
       ],
-      "highlights": "queries/nginx/highlights.scm"
+      "highlights": [
+        "queries/nginx/loog-tokens.scm",
+        "queries/nginx/highlights.scm",
+        "queries/nginx/loog.scm"
+      ]
     }
   ]
 }

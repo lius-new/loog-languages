@@ -6,7 +6,11 @@
       "file-types": [
         "scss"
       ],
-      "highlights": "queries/scss/highlights.scm"
+      "highlights": [
+        "queries/scss/loog-tokens.scm",
+        "queries/scss/highlights.scm",
+        "queries/scss/loog.scm"
+      ]
     }
   ]
 }

@@ -8,7 +8,7 @@
         "sty",
         "cls"
       ],
-      "highlights": "queries/latex/highlights.scm"
+      "highlights": ["queries/latex/highlights.scm", "queries/latex/loog.scm"]
     }
   ]
 }

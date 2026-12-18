@@ -11,7 +11,14 @@
         "queries/cmake/loog-tokens.scm",
         "queries/cmake/highlights.scm",
         "queries/cmake/loog.scm"
-      ]
+      ],
+      "injections": "queries/cmake/loog-injections.scm"
+    },
+    {
+      "name": "cmake_argument",
+      "path": ".",
+      "file-types": [],
+      "highlights": "queries/cmake_argument/highlights.scm"
     }
   ]
 }

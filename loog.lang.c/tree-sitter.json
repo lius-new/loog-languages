@@ -11,7 +11,8 @@
         "queries/c/loog-tokens.scm",
         "queries/c/highlights.scm",
         "queries/c/loog.scm"
-      ]
+      ],
+      "injections": "queries/c/loog-injections.scm"
     }
   ]
 }

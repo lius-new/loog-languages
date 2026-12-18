@@ -1,7 +1,8 @@
 // Builds loog.lang.cmake into dist/loog.lang.cmake-<version>-any.loogext.
 //   npm ci && node build.mjs
 // The grammars below are compiled to WebAssembly with the Tree-sitter CLI from
-// node_modules; their highlight queries and licenses come from the same pinned sources.
+// node_modules. The main grammar/query use pinned upstream sources; a local
+// CMake-argument grammar parses generator expressions and target namespaces.
 // This project depends on nothing outside itself except what package.json names.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,7 +18,9 @@ const CONFIG = {
     "CHANGELOG.md",
     "icon.svg",
     "queries/cmake/loog-tokens.scm",
-    "queries/cmake/loog.scm"
+    "queries/cmake/loog.scm",
+    "queries/cmake/loog-injections.scm",
+    "queries/cmake_argument/highlights.scm"
   ],
   "sources": {
     "cmake": {
@@ -35,6 +38,10 @@ const CONFIG = {
       "repository": "https://github.com/helix-editor/helix",
       "revision": "ba40e547426b0f9896c8bdc699a4ab11f2b37dbc",
       "sha256": "c5e35c68897a0f3793937095d8d9c13340fa18e727a3696ae16fa0edd1d08d23"
+    },
+    "cmake_argument": {
+      "directory": "grammars/cmake_argument",
+      "licenses": []
     }
   },
   "grammars": {
@@ -53,6 +60,11 @@ const CONFIG = {
         "boolean": "constant.builtin.boolean",
         "nospell": "_nospell"
       }
+    },
+    "cmake_argument": {
+      "source": "cmake_argument",
+      "path": ".",
+      "generate": true
     }
   },
   "patches": []
@@ -130,7 +142,20 @@ async function compile(name, grammar, directory, output) {
 
 for (const [name, grammar] of Object.entries(CONFIG.grammars)) {
   used.add(grammar.source);
-  const directory = path.join(await source(grammar.source), ...grammar.path.split('/'));
+  let directory = path.join(await source(grammar.source), ...grammar.path.split('/'));
+  if (grammar.generate) {
+    const generated = path.join(work, name);
+    fs.mkdirSync(generated, {recursive: true});
+    fs.copyFileSync(path.join(directory, 'grammar.js'), path.join(generated, 'grammar.js'));
+    fs.writeFileSync(path.join(generated, 'package.json'), JSON.stringify({type: 'commonjs'}));
+    // The plugin's root tree-sitter.json is Loog's descriptor rather than the CLI's.
+    fs.writeFileSync(path.join(generated, 'tree-sitter.json'), JSON.stringify({
+      grammars: [{name, scope: 'source.cmake-argument', path: '.'}],
+      metadata: {version: '0.0.0'},
+    }));
+    run(['generate'], {cwd: generated});
+    directory = generated;
+  }
   if (!fs.existsSync(path.join(directory, 'src', 'parser.c'))) throw new Error(`${name}: the source has no src/parser.c`);
   const output = path.join(folder, `tree-sitter-${name}.wasm`);
   await compile(name, grammar, directory, output);

@@ -12,7 +12,6 @@
       ],
       "highlights": [
         "queries/loog-tokens.scm",
-        "queries/highlights.scm",
         "queries/loog.scm"
       ]
     }

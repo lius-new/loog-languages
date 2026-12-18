@@ -17,7 +17,8 @@ const CONFIG = {
     "CHANGELOG.md",
     "icon.svg",
     "queries/c/loog-tokens.scm",
-    "queries/c/loog.scm"
+    "queries/c/loog.scm",
+    "queries/c/loog-injections.scm"
   ],
   "sources": {
     "c": {

@@ -1,7 +1,7 @@
 // Builds loog.lang.bash into dist/loog.lang.bash-<version>-any.loogext.
 //   npm ci && node build.mjs
 // The package is the files named below plus what is compiled and fetched here: the
-// pinned tree-sitter-bash grammar as WebAssembly, its highlight query and its license.
+// pinned tree-sitter-bash grammar as WebAssembly and its license.
 // This project depends on nothing outside itself except what package.json names.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -47,7 +47,6 @@ for (const file of FILES) fs.copyFileSync(path.join(here, file), path.join(folde
 // Grammar to WebAssembly with the Tree-sitter CLI from node_modules.
 execFileSync(process.execPath, [path.join(here, 'node_modules', 'tree-sitter-cli', 'cli.js'), 'build', '--wasm',
   '--output', path.join(folder, 'tree-sitter-bash.wasm'), source], {stdio: 'inherit'});
-fs.copyFileSync(path.join(source, 'queries', 'highlights.scm'), path.join(folder, 'queries', 'highlights.scm'));
 
 const license = fs.readFileSync(path.join(source, 'LICENSE'), 'utf8');
 if (!/Permission is hereby granted, free of charge, to any person obtaining a copy/i.test(license.replace(/\s+/g, ' '))) {

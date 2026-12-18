@@ -16,7 +16,9 @@ const CONFIG = {
     "README.md",
     "CHANGELOG.md",
     "icon.svg",
-    "queries/latex/loog.scm"
+    "queries/latex/loog.scm",
+    "queries/latex/loog-injections.scm",
+    "queries/latex_math/highlights.scm"
   ],
   "sources": {
     "helix": {
@@ -48,13 +50,15 @@ const CONFIG = {
       ],
       "captureMap": {
         "markup.link.label": "string",
-        "markup.raw.block": "string",
-        "markup.raw.inline": "string",
-        "markup.raw": "string",
-        "namespace": "module",
-        "markup.heading": "string",
-        "markup.italic": "string",
-        "markup.bold": "string",
+        "markup.raw.block": "_math",
+        "markup.raw.inline": "_math",
+        "markup.raw": "_math",
+        "namespace": "function.macro",
+        "variable.parameter": "_option",
+        "operator": "_ambiguous_operator",
+        "markup.heading": "_prose",
+        "markup.italic": "_prose",
+        "markup.bold": "_prose",
         "markup.link.url": "string"
       }
     }
@@ -152,13 +156,33 @@ for (const [name, grammar] of Object.entries(CONFIG.grammars)) {
     fs.writeFileSync(file, rewriteCaptures(texts.join('\n'), kind === 'highlights' ? grammar.captureMap : {}));
   }
 }
+// Compile the small in-repository lexical grammar used inside LaTeX math.
+// It does not claim document file types and leaves TeX structure to latex.
+const mathDirectory = path.join(work, 'generated', 'latex_math');
+fs.mkdirSync(mathDirectory, {recursive: true});
+fs.copyFileSync(path.join(here, 'local', 'latex-math.cjs'), path.join(mathDirectory, 'grammar.js'));
+fs.mkdirSync(path.join(mathDirectory, 'test', 'corpus'), {recursive: true});
+fs.copyFileSync(path.join(here, 'local', 'latex-math-corpus.txt'), path.join(mathDirectory, 'test', 'corpus', 'roles.txt'));
+fs.writeFileSync(path.join(mathDirectory, 'package.json'), JSON.stringify({type: 'commonjs'}));
+fs.writeFileSync(path.join(mathDirectory, 'tree-sitter.json'), JSON.stringify({
+  grammars: [{name: 'latex_math', camelcase: 'LatexMath', scope: 'source.latex_math', path: '.'}],
+  metadata: {version: manifest.version, license: 'MIT'},
+  bindings: {},
+}));
+run(['generate', '--abi', '14'], {cwd: mathDirectory});
+run(['build', '--wasm', '--output', path.join(folder, 'tree-sitter-latex_math.wasm'), mathDirectory]);
 for (const patch of CONFIG.patches) {
   // Run inside the package folder: the patch names files relative to it.
   execFileSync('git', ['apply', '--unsafe-paths', '--whitespace=error', path.join(here, ...patch.split('/'))], {cwd: folder, stdio: 'inherit'});
 }
 
 // Licenses of every source that went in; the manifest's license is what they say.
-const found = new Set(), provenance = [];
+const localLicenseFile = path.join(here, 'local', 'LICENSE');
+const localLicense = fs.readFileSync(localLicenseFile, 'utf8');
+fs.mkdirSync(path.join(folder, 'licenses'), {recursive: true});
+fs.copyFileSync(localLicenseFile, path.join(folder, 'licenses', 'latex_math-LICENSE'));
+const found = new Set([licenseOf(localLicense) ?? 'NOASSERTION']);
+const provenance = ['- latex_math: local/latex-math.cjs\n'];
 for (const name of [...used].sort()) {
   const spec = CONFIG.sources[name];
   const directory = await source(name);
@@ -172,7 +196,7 @@ for (const name of [...used].sort()) {
 }
 const license = found.has('NOASSERTION') ? 'NOASSERTION' : [...found].sort().join(' AND ');
 if (license !== manifest.license) throw new Error(`the sources are licensed ${license}, the manifest says ${manifest.license}; update the manifest`);
-fs.writeFileSync(path.join(folder, 'PROVENANCE.md'), `# ${manifest.name}\n\nBuilt from pinned sources with the Tree-sitter CLI.\n\n${provenance.join('')}`);
+fs.writeFileSync(path.join(folder, 'PROVENANCE.md'), `# ${manifest.name}\n\nBuilt from pinned sources and the local LaTeX math lexical grammar with the Tree-sitter CLI.\n\n${provenance.join('')}`);
 
 // A .loogext is a gzip tar whose one root folder is the extension id.
 const output = path.join(dist, `${manifest.id}-${manifest.version}-any.loogext`);

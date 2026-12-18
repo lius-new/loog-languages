@@ -110,7 +110,18 @@ for (const file of CONFIG.files) {
 
 const used = new Set();
 async function compile(name, grammar, directory, output) {
-  run(['build', '--wasm', '--output', output, directory]);
+  // Preserve the pinned source archive; generate the parser in a separate copy
+  // after applying the minimal patch exposing escape spans inside strings.
+  const grammarWork = fs.mkdtempSync(path.join(work, 'json5-grammar-'));
+  try {
+    fs.cpSync(directory, grammarWork, {recursive: true});
+    execFileSync('git', ['apply', '--unsafe-paths', '--whitespace=error',
+      path.join(here, 'patches', 'json5-escape-ranges.patch')], {cwd: grammarWork, stdio: 'inherit'});
+    run(['generate', '--abi', '15'], {cwd: grammarWork});
+    run(['build', '--wasm', '--output', output, grammarWork]);
+  } finally {
+    fs.rmSync(grammarWork, {recursive: true, force: true});
+  }
 }
 
 for (const [name, grammar] of Object.entries(CONFIG.grammars)) {
@@ -154,6 +165,8 @@ for (const name of [...used].sort()) {
 const license = found.has('NOASSERTION') ? 'NOASSERTION' : [...found].sort().join(' AND ');
 if (license !== manifest.license) throw new Error(`the sources are licensed ${license}, the manifest says ${manifest.license}; update the manifest`);
 fs.writeFileSync(path.join(folder, 'PROVENANCE.md'), `# ${manifest.name}\n\nBuilt from pinned sources with the Tree-sitter CLI.\n\n${provenance.join('')}`);
+fs.appendFileSync(path.join(folder, 'PROVENANCE.md'),
+  `\nJSON5 string escape grammar patch (ABI 15): patches/json5-escape-ranges.patch (${sha256(fs.readFileSync(path.join(here, 'patches', 'json5-escape-ranges.patch')))}).\n`);
 
 // A .loogext is a gzip tar whose one root folder is the extension id.
 const output = path.join(dist, `${manifest.id}-${manifest.version}-any.loogext`);

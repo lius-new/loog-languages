@@ -52,7 +52,7 @@ const CONFIG = {
       }
     }
   },
-  "patches": []
+  "patches": ["patches/julia-context-captures.patch"]
 };
 
 const here = import.meta.dirname;

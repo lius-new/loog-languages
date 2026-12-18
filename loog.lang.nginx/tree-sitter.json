@@ -12,7 +12,15 @@
         "queries/nginx/loog-tokens.scm",
         "queries/nginx/highlights.scm",
         "queries/nginx/loog.scm"
-      ]
+      ],
+      "injections": "queries/nginx/loog-injections.scm"
+    },
+    {
+      "name": "nginx_argument",
+      "scope": "source.nginx_argument",
+      "path": ".",
+      "file-types": [],
+      "highlights": "queries/nginx_argument/highlights.scm"
     }
   ]
 }

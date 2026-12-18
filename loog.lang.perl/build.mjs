@@ -17,7 +17,8 @@ const CONFIG = {
     "CHANGELOG.md",
     "icon.svg",
     "queries/perl/loog-tokens.scm",
-    "queries/perl/loog.scm"
+    "queries/perl/loog.scm",
+    "queries/perl/loog-injections.scm"
   ],
   "sources": {
     "helix": {

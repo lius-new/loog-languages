@@ -1,0 +1,122 @@
+diff --git a/grammar.js b/grammar.js
+index c637418..8b47af5 100644
+--- a/grammar.js
++++ b/grammar.js
+@@ -58,6 +58,8 @@ const REAL_EXPONENT = token(seq(/[eE]/, optional(/[+-]/), DEC_DIGITS));
+ module.exports = grammar({
+   name: "kotlin",
+ 
++  supertypes: $ => [$._primary_expression, $._primary_expression_no_trailing_lambda],
++
+   conflicts: $ => [
+     // Ambiguous when used in an explicit delegation expression,
+     // since the '{' could either be interpreted as the class body
+@@ -178,6 +180,7 @@ module.exports = grammar({
+     $._interpolation_expression_start,
+     $._interpolation_identifier_start,
+     $._by_delegation_hint,
++    $.string_escape_seq,
+   ],
+ 
+   extras: $ => [
+@@ -224,7 +227,7 @@ module.exports = grammar({
+     import_header: $ => seq(
+       "import",
+       alias($._import_identifier, $.identifier),
+-      optional(choice(seq($._import_dot, $.wildcard_import), $.import_alias)),
++      optional(choice(seq(alias($._import_dot, "."), $.wildcard_import), $.import_alias)),
+       $._semi
+     ),
+ 
+@@ -955,7 +958,7 @@ module.exports = grammar({
+ 
+     string_literal: $ => seq(
+       $._string_start,
+-      repeat(choice($.string_content, $._interpolation)),
++      repeat(choice($.string_content, $.string_escape_seq, $._interpolation)),
+       $._string_end,
+     ),
+ 
+@@ -1357,7 +1360,7 @@ module.exports = grammar({
+     // wildcard_import node while being compatible with identifier
+     _import_identifier: $ => choice(
+       $.simple_identifier,
+-      seq($._import_identifier, $._import_dot, $.simple_identifier),
++      seq($._import_identifier, alias($._import_dot, "."), $.simple_identifier),
+     ),
+ 
+     // ====================
+diff --git a/src/scanner.c b/src/scanner.c
+index 64b8182..5c36749 100644
+--- a/src/scanner.c
++++ b/src/scanner.c
+@@ -17,6 +17,7 @@ enum TokenType {
+   INTERPOLATION_EXPRESSION_START,
+   INTERPOLATION_IDENTIFIER_START,
+   BY_DELEGATION_HINT,
++  STRING_ESCAPE_SEQ,
+ };
+ 
+ /* Pretty much all of this code is taken from the Julia tree-sitter
+@@ -169,32 +170,40 @@ static bool scan_string_content(TSLexer *lexer, Stack *stack,
+       return true;
+     }
+     if (lexer->lookahead == '\\') {
+-      // if we see a \, then this might possibly escape a dollar sign
+-      // in which case, we should not defer to the interpolation
++      // Raw strings have no backslash escapes; a following dollar or quote
++      // still starts interpolation or ends the string as usual.
++      if (is_triple) {
++        advance(lexer);
++        has_content = true;
++        continue;
++      }
++      if (has_content) {
++        lexer->mark_end(lexer);
++        lexer->result_symbol = STRING_CONTENT;
++        return true;
++      }
+       advance(lexer);
+-      // this dollar sign is escaped, so it must be content.
+-      // we consume it here so we don't enter the dollar sign case above,
+-      // which leaves the possibility that it is an interpolation 
+-      if (lexer->lookahead == '$') {
++      bool valid_escape = false;
++      if (lexer->lookahead == 'u') {
+         advance(lexer);
+-        // however this leaves an edgecase where an escaped dollar sign could
+-        // appear at the end of a string (e.g "aa\$") which isn't handled
+-        // correctly; if we were at the end of the string, terminate properly
+-        if (lexer->lookahead == end_char) {
+-          stack_pop(stack);
++        unsigned count = 0;
++        while (count < 4 && iswxdigit(lexer->lookahead)) {
+           advance(lexer);
+-          lexer->mark_end(lexer);
+-          lexer->result_symbol = STRING_END;
+-          return true;
++          count++;
+         }
+-      } else if (is_triple && lexer->lookahead == end_char) {
+-        // In triple-quoted strings, `\` is NOT an escape character. So `\"` is
+-        // also literal backslash + quote, and the `"` might be the start of
+-        // the closing `"""`. Don't advance past it (at the end of the while
+-        // loop). Let the next iteration handle it.
+-        has_content = true;
+-        continue;
++        valid_escape = count == 4;
++      } else if (lexer->lookahead) {
++        valid_escape = lexer->lookahead <= 127 && strchr("tbrn'\"\\$", lexer->lookahead) != NULL;
++        advance(lexer);
++      }
++      if (valid_escape && valid_symbols[STRING_ESCAPE_SEQ]) {
++        lexer->mark_end(lexer);
++        lexer->result_symbol = STRING_ESCAPE_SEQ;
++        return true;
+       }
++      // Keep malformed or incomplete escape text available for editor recovery.
++      has_content = true;
++      continue;
+     } else if (lexer->lookahead == end_char) {
+       if (is_triple) {
+         lexer->mark_end(lexer);

@@ -1,10 +1,8 @@
-; Loog supplement to this folder's highlights.scm (it comes first, this file wins ties).
-; Block grammar only. Headings read like the built-in highlighter: marker is a keyword,
-; the text a function. Quote markers and thematic breaks are punctuation, the language
-; of a code fence is a type, and task list markers and reference definitions get a colour.
+; Structural Markdown roles. Markers recede while headings, destinations and
+; language identifiers remain distinct from ordinary prose.
 
-(atx_heading (inline) @function)
-(setext_heading (paragraph) @function)
+(atx_heading (inline) @keyword)
+(setext_heading (paragraph) @keyword)
 
 [
   (atx_h1_marker)
@@ -13,18 +11,20 @@
   (atx_h4_marker)
   (atx_h5_marker)
   (atx_h6_marker)
-] @keyword
-
-[
-  (block_quote_marker)
-  (block_continuation)
+  (setext_h1_underline)
+  (setext_h2_underline)
   (thematic_break)
 ] @punctuation
 
-(info_string) @type
+(info_string (language) @module)
 
-(task_list_marker_checked) @constant.builtin
-(task_list_marker_unchecked) @punctuation
+(pipe_table_header "|" @punctuation)
+(pipe_table_row "|" @punctuation)
+(pipe_table_delimiter_row "|" @punctuation)
+(pipe_table_delimiter_cell) @punctuation
 
-(link_reference_definition (link_label) @type)
-(link_reference_definition (link_destination) @comment.documentation)
+(link_reference_definition (link_label) @constant)
+(link_reference_definition ":" @punctuation)
+(link_reference_definition (link_destination) @string)
+(link_reference_definition (link_title) @string)
+(link_label "[" @punctuation "]" @punctuation)

@@ -1,37 +1,70 @@
-; Loog supplement to the upstream (Helix) rst highlights.scm, which comes first; this file wins ties.
-; The upstream query paints almost every construct as a string and the `..` / `::` of a
-; directive as a function. Here titles are functions with punctuation adornments, bullets
-; are operators, directive markers are punctuation, directive names are macros, field names
-; and roles are attributes, references and targets get their own colours.
-
-(title) @function
+; RST has document labels, structural markup, directive keywords and literal
+; values. Running prose stays in the default text colour.
+(title) @tag
 "adornment" @punctuation
-"bullet" @operator
+"bullet" @punctuation
 (transition) @punctuation
 
 ".." @punctuation
 "::" @punctuation
-(directive name: (type) @function.macro)
-(directive
+"__" @punctuation
+(directive name: (type) @keyword)
+((directive
   name: (type) @_directive
-  body: (body (arguments) @type)
-  (#any-of? @_directive "code-block" "code" "sourcecode"))
+  body: (body (arguments) @type))
+ (#match? @_directive "(?i)^(code-block|code|sourcecode)$"))
+((directive
+  name: (type) @_directive
+  body: (body (arguments) @string))
+ (#match? @_directive "(?i)^(image|figure|literalinclude|include|replace)$"))
+((directive
+  name: (type) @_directive
+  body: (body (content) @string))
+ (#match? @_directive "(?i)^(math|toctree)$"))
 
-(field [":" (field_name)] @attribute)
+(literal_block) @string
+(doctest_block) @string
+(emphasis) @attribute
+(strong) @attribute
+(term) @tag
+(classifier) @attribute
+(literal) @string
+(list_item ":" @punctuation)
 
-(interpreted_text) @type
+(field ":" @punctuation)
+(field (field_name) @property)
+((field
+  (field_name) @_field
+  (field_body (paragraph) @string))
+ (#match? @_field "(?i)^(version|date|language|status|caption|alt|width)$"))
+((field (field_body (paragraph) @number))
+ (#match? @number "^[0-9]+(?:[ \\t]+[0-9]+)*$"))
+((field (field_name) @_field (field_body (paragraph) @type))
+ (#match? @_field "^type\\s+"))
+((field (field_name) @_field (field_body (paragraph) @type.builtin))
+ (#match? @_field "^type\\s+")
+ (#any-of? @type.builtin "str" "int" "float" "bool" "list" "dict" "tuple" "set" "bytes" "None"))
+
+(interpreted_text) @string
 (interpreted_text (role) @attribute)
 
-(reference) @function
-(target) @type
-(link) @comment.documentation
+(reference) @string
+(standalone_hyperlink) @string
+(target) @tag
+(target name: (name) @tag)
+(target link: (link) @string)
+(inline_target) @tag
 
-(substitution_reference) @constant
-(substitution) @constant
+(substitution_reference) @variable
+(substitution) @variable
 
-(footnote name: (label) @type)
-(citation name: (label) @type)
-(target ".." @type)
-(footnote ".." @type)
-(citation ".." @type)
+(footnote name: (label) @tag)
+(citation name: (label) @tag)
+(footnote_reference) @tag
+(citation_reference) @tag
+(target ".." @punctuation)
+(target "__" @punctuation)
+(footnote ".." @punctuation)
+(citation ".." @punctuation)
 (comment ".." @comment)
+(comment) @comment

@@ -1,0 +1,13 @@
+diff --git a/queries/objc/highlights.scm b/queries/objc/highlights.scm
+index 6472b03..7e69701 100644
+--- a/queries/objc/highlights.scm
++++ b/queries/objc/highlights.scm
+@@ -1,5 +1,8 @@
+ ; inherits: c
+ 
++; Default identifier role before specific Objective-C captures.
++(identifier) @variable
++
+ ; Preprocs
+ 
+ (preproc_undef

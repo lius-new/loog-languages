@@ -1,0 +1,681 @@
+diff --git a/grammar.js b/grammar.js
+--- a/grammar.js
++++ b/grammar.js
+@@ -75,7 +75,10 @@ module.exports = grammar({
+     env_instruction: ($) =>
+       seq(
+         alias(/[eE][nN][vV]/, "ENV"),
+-        choice(repeat1($.env_pair), alias($._spaced_env_pair, $.env_pair))
++        choice(
++          repeat1($.env_pair),
++          seq(repeat($.env_pair), alias($._spaced_env_pair, $.env_pair))
++        )
+       ),
+ 
+     add_instruction: ($) =>
+@@ -175,8 +178,8 @@ module.exports = grammar({
+ 
+     _stopsignal_value: ($) =>
+       seq(
+-        choice(/[A-Z0-9]+/, $.expansion),
+-        repeat(choice(token.immediate(/[A-Z0-9]+/), $._immediate_expansion))
++        choice(alias(/[A-Z0-9]+/, $.signal_value), $.expansion),
++        repeat(choice(alias(token.immediate(/[A-Z0-9]+/), $.signal_value), $._immediate_expansion))
+       ),
+ 
+     healthcheck_instruction: ($) =>
+@@ -287,7 +290,10 @@ module.exports = grammar({
+     _env_key: ($) =>
+       alias(/[a-zA-Z_][a-zA-Z0-9_]*/, $.unquoted_string),
+ 
+-    expose_port: () => seq(/\d+(-\d+)?/, optional(choice("/tcp", "/udp"))),
++    expose_port: ($) => seq(
++      alias(/\d+(-\d+)?/, $.port_number),
++      optional(seq(token.immediate("/"), alias(token.immediate(choice("tcp", "udp")), $.port_protocol)))
++    ),
+ 
+     label_pair: ($) =>
+       seq(
+@@ -333,12 +339,12 @@ module.exports = grammar({
+       ),
+ 
+     // Generic parsing of options passed right after an instruction name.
+-    param: () =>
++    param: ($) =>
+       seq(
+         "--",
+-        field("name", token.immediate(/[a-z][-a-z]*/)),
++        field("name", alias(token.immediate(/[a-z][-a-z]*/), $.param_name)),
+         token.immediate("="),
+-        field("value", token.immediate(/[^\s]+/))
++        field("value", alias(token.immediate(/[^\s]+/), $.param_value))
+       ),
+ 
+     // Specific parsing of the --mount option e.g.
+@@ -360,10 +366,10 @@ module.exports = grammar({
+       )
+     ),
+ 
+-    mount_param_param: () => seq(
+-      token.immediate(/[^\s=,]+/),
++    mount_param_param: ($) => seq(
++      field("key", alias(token.immediate(/[^\s=,]+/), $.mount_key)),
+       token.immediate("="),
+-      token.immediate(/[^\s=,]+/)
++      field("value", alias(token.immediate(/[^\s=,]+/), $.mount_value))
+     ),
+ 
+     image_alias: ($) => seq(
+@@ -396,15 +402,27 @@ module.exports = grammar({
+         //                              |--shell_command--|
+         //
+         seq($.heredoc_marker, /[ \t]*/),
++        $.shell_double_quoted_string,
++        $.shell_single_quoted_string,
++        $.expansion,
++        $.shell_operator,
+         /[,=-]/,
+-        /[^\\\[\n#\s,=-][^\\\n<]*/,
++        /[^\\\[\n#\s,="'$&|<>;-][^\\\n<"'$&|>;]*/,
+         /\\[^\n,=-]/,
+         /<[^<]/,
++        /["'$]/,
+       )
+     ),
+ 
+-    line_continuation: () => /\\[ \t]*\n/,
+-    required_line_continuation: () => "\\\n",
++    // Shell command fragments remain permissive. Only lexically unambiguous
++    // strings, expansions and control operators receive separate ranges;
++    // this is not a shell parser and incomplete quotes remain editable.
++    shell_single_quoted_string: () => token(/'[^'\n]*'/),
++    shell_double_quoted_string: () => token(/"(?:[^"\\\n]|\\[^\n])*"/),
++    shell_operator: () => choice("&&", "||", "|", ">>", ">", ";", "&"),
++
++    line_continuation: () => /\\[ \t]*\r?\n/,
++    required_line_continuation: () => choice("\\\n", "\\\r\n"),
+ 
+     json_string_array: ($) =>
+       seq(
+diff --git a/src/scanner.c b/src/scanner.c
+--- a/src/scanner.c
++++ b/src/scanner.c
+@@ -299,7 +299,14 @@ bool tree_sitter_dockerfile_external_scanner_scan(void *payload, TSLexer *lexer,
+     // necessary to avoid a conflict in the grammar since a normal line break
+     // could either be the start of a heredoc or the end of an instruction.
+     if (valid_symbols[HEREDOC_NL]) {
+-        if (state->heredoc_count > 0 && lexer->lookahead == '\n') {
++        if (state->heredoc_count > 0 && (lexer->lookahead == '\n' || lexer->lookahead == '\r')) {
++            // Dockerfiles may use CRLF. Treat the complete line ending as one
++            // heredoc boundary, just as an LF-only line ending.
++            if (lexer->lookahead == '\r') {
++                lexer->advance(lexer, false);
++            }
++            if (lexer->lookahead != '\n')
++                return false;
+             lexer->result_symbol = HEREDOC_NL;
+             lexer->advance(lexer, false);
+             return true;
+diff --git a/test/corpus/add.txt b/test/corpus/add.txt
+--- a/test/corpus/add.txt
++++ b/test/corpus/add.txt
+@@ -20,10 +20,12 @@ ADD --chown=a:b /src ./dst
+ ---
+ 
+ (source_file
+-	(add_instruction
+-		(param)
+-		(path)
+-		(path)))
++  (add_instruction
++    (param
++      (param_name)
++      (param_value))
++    (path)
++    (path)))
+ 
+ ==================
+ Multiple files
+@@ -49,7 +51,11 @@ ADD --chown=a:b --chmod=644 src dst
+ 
+ (source_file
+   (add_instruction
+-    (param)
+-    (param)
++    (param
++      (param_name)
++      (param_value))
++    (param
++      (param_name)
++      (param_value))
+     (path)
+     (path)))
+diff --git a/test/corpus/cmd.txt b/test/corpus/cmd.txt
+--- a/test/corpus/cmd.txt
++++ b/test/corpus/cmd.txt
+@@ -7,9 +7,10 @@ CMD echo "test"
+ ---
+ 
+ (source_file
+-	(cmd_instruction
+-		(shell_command
+-			(shell_fragment))))
++  (cmd_instruction
++    (shell_command
++      (shell_fragment
++        (shell_double_quoted_string)))))
+ 
+ ==================
+ Shell command multiline
+@@ -23,13 +24,15 @@ CMD echo "test" \
+ ---
+ 
+ (source_file
+-	(cmd_instruction
+-		(shell_command
+-			(shell_fragment)
+-			(line_continuation)
+-			(shell_fragment)
+-			(line_continuation)
+-			(shell_fragment))))
++  (cmd_instruction
++    (shell_command
++      (shell_fragment
++        (shell_double_quoted_string))
++      (line_continuation)
++      (shell_fragment
++        (shell_double_quoted_string))
++      (line_continuation)
++      (shell_fragment))))
+ 
+ ==================
+ Run with shell empty array
+diff --git a/test/corpus/copy.txt b/test/corpus/copy.txt
+--- a/test/corpus/copy.txt
++++ b/test/corpus/copy.txt
+@@ -20,10 +20,12 @@ COPY --chown=a:b /src ./dst
+ ---
+ 
+ (source_file
+-	(copy_instruction
+-		(param)
+-		(path)
+-		(path)))
++  (copy_instruction
++    (param
++      (param_name)
++      (param_value))
++    (path)
++    (path)))
+ 
+ ==================
+ Multiple files
+@@ -49,7 +51,11 @@ COPY --chown=a:b --chmod=644 src dst
+ 
+ (source_file
+   (copy_instruction
+-    (param)
+-    (param)
++    (param
++      (param_name)
++      (param_value))
++    (param
++      (param_name)
++      (param_value))
+     (path)
+     (path)))
+diff --git a/test/corpus/entrypoint.txt b/test/corpus/entrypoint.txt
+--- a/test/corpus/entrypoint.txt
++++ b/test/corpus/entrypoint.txt
+@@ -7,9 +7,10 @@ ENTRYPOINT echo "test"
+ ---
+ 
+ (source_file
+-	(entrypoint_instruction
+-		(shell_command
+-			(shell_fragment))))
++  (entrypoint_instruction
++    (shell_command
++      (shell_fragment
++        (shell_double_quoted_string)))))
+ 
+ ==================
+ Entrypoint Shell command multiline
+@@ -23,13 +24,15 @@ ENTRYPOINT echo "test" \
+ ---
+ 
+ (source_file
+-	(entrypoint_instruction
+-		(shell_command
+-			(shell_fragment)
+-			(line_continuation)
+-			(shell_fragment)
+-			(line_continuation)
+-			(shell_fragment))))
++  (entrypoint_instruction
++    (shell_command
++      (shell_fragment
++        (shell_double_quoted_string))
++      (line_continuation)
++      (shell_fragment
++        (shell_double_quoted_string))
++      (line_continuation)
++      (shell_fragment))))
+ 
+ ==================
+ Run with shell empty array
+diff --git a/test/corpus/env.txt b/test/corpus/env.txt
+--- a/test/corpus/env.txt
++++ b/test/corpus/env.txt
+@@ -157,3 +157,25 @@ ENV \
+ 		(env_pair
+ 			name: (unquoted_string)
+ 			value: (unquoted_string))))
++
++==================
++Mixed form recovery preserves next instruction
++==================
++
++ENV ONE=1 \
++    TWO /tmp
++WORKDIR /tmp
++
++---
++
++(source_file
++  (env_instruction
++    (env_pair
++      (unquoted_string)
++      (unquoted_string))
++    (line_continuation)
++    (env_pair
++      (unquoted_string)
++      (unquoted_string)))
++  (workdir_instruction
++    (path)))
+diff --git a/test/corpus/expose.txt b/test/corpus/expose.txt
+--- a/test/corpus/expose.txt
++++ b/test/corpus/expose.txt
+@@ -9,7 +9,8 @@ EXPOSE 80
+ 
+ (source_file
+ 	(expose_instruction
+-		(expose_port)))
++		(expose_port
++			(port_number))))
+ 
+ ==================
+ Multiple ports
+@@ -22,9 +23,14 @@ EXPOSE 80 90/tcp 100/udp
+ 
+ (source_file
+ 	(expose_instruction
+-		(expose_port)
+-		(expose_port)
+-		(expose_port)))
++		(expose_port
++			(port_number))
++		(expose_port
++			(port_number)
++			(port_protocol))
++		(expose_port
++			(port_number)
++			(port_protocol))))
+ 
+ ==================
+ Port range
+@@ -37,4 +43,5 @@ EXPOSE 9009-9010
+ 
+ (source_file
+ 	(expose_instruction
+-		(expose_port)))
++		(expose_port
++			(port_number))))
+diff --git a/test/corpus/from.txt b/test/corpus/from.txt
+--- a/test/corpus/from.txt
++++ b/test/corpus/from.txt
+@@ -81,7 +81,9 @@ FROM --platform=linux/arm64 alpine-${VERSION}-z
+ 
+ (source_file
+   (from_instruction
+-    (param)
++    (param
++      (param_name)
++      (param_value))
+     (image_spec
+       (image_name
+         (expansion
+diff --git a/test/corpus/healthcheck.txt b/test/corpus/healthcheck.txt
+--- a/test/corpus/healthcheck.txt
++++ b/test/corpus/healthcheck.txt
+@@ -18,10 +18,11 @@ HEALTHCHECK CMD	echo "test"
+ ---
+ 
+ (source_file
+-	(healthcheck_instruction
+-		(cmd_instruction
+-			(shell_command
+-				(shell_fragment)))))
++  (healthcheck_instruction
++    (cmd_instruction
++      (shell_command
++        (shell_fragment
++          (shell_double_quoted_string))))))
+ 
+ ==================
+ With options
+@@ -32,10 +33,15 @@ HEALTHCHECK --interval=10s --retries=10 CMD echo "test"
+ ---
+ 
+ (source_file
+-	(healthcheck_instruction
+-		(param)
+-		(param)
+-		(cmd_instruction
+-			(shell_command
+-				(shell_fragment)))))
++  (healthcheck_instruction
++    (param
++      (param_name)
++      (param_value))
++    (param
++      (param_name)
++      (param_value))
++    (cmd_instruction
++      (shell_command
++        (shell_fragment
++          (shell_double_quoted_string))))))
+ 
+diff --git a/test/corpus/heredoc.txt b/test/corpus/heredoc.txt
+--- a/test/corpus/heredoc.txt
++++ b/test/corpus/heredoc.txt
+@@ -31,7 +31,9 @@ COPY --from=build /dest /dest
+     (image_spec
+       (image_name)))
+   (copy_instruction
+-    (param)
++    (param
++      (param_name)
++      (param_value))
+     (path)
+     (path)))
+ 
+@@ -68,7 +70,9 @@ COPY --from=build /dest /dest
+     (image_spec
+       (image_name)))
+   (copy_instruction
+-    (param)
++    (param
++      (param_name)
++      (param_value))
+     (path)
+     (path)))
+ 
+@@ -111,7 +115,9 @@ COPY --from=build /dest /dest
+     (image_spec
+       (image_name)))
+   (copy_instruction
+-    (param)
++    (param
++      (param_name)
++      (param_value))
+     (path)
+     (path)))
+ 
+@@ -154,7 +160,9 @@ COPY --from=build /dest /dest
+     (image_spec
+       (image_name)))
+   (copy_instruction
+-    (param)
++    (param
++      (param_name)
++      (param_value))
+     (path)
+     (path)))
+ 
+@@ -201,10 +209,19 @@ COPY --from=build /dest /
+   (run_instruction
+     (shell_command
+       (shell_fragment
+-        (heredoc_marker))
++        (heredoc_marker)
++        (shell_operator)
++        (shell_single_quoted_string)
++        (shell_single_quoted_string)
++        (shell_operator)
++        (shell_operator))
+       (line_continuation)
+       (shell_fragment
+-        (heredoc_marker)))
++        (heredoc_marker)
++        (shell_operator)
++        (shell_single_quoted_string)
++        (shell_single_quoted_string)
++        (shell_operator)))
+     (heredoc_block
+       (heredoc_line)
+       (heredoc_end))
+@@ -235,7 +252,9 @@ COPY --from=build /dest /
+     (image_spec
+       (image_name)))
+   (copy_instruction
+-    (param)
++    (param
++      (param_name)
++      (param_value))
+     (path)
+     (path)))
+ 
+@@ -310,7 +329,9 @@ COPY --from=build /dest /
+     (shell_command
+       (shell_fragment)))
+   (copy_instruction
+-    (param)
++    (param
++      (param_name)
++      (param_value))
+     (path
+       (heredoc_marker))
+     (path)
+@@ -318,7 +339,9 @@ COPY --from=build /dest /
+       (heredoc_line)
+       (heredoc_end)))
+   (copy_instruction
+-    (param)
++    (param
++      (param_name)
++      (param_value))
+     (path
+       (heredoc_marker))
+     (path)
+@@ -326,7 +349,9 @@ COPY --from=build /dest /
+       (heredoc_line)
+       (heredoc_end)))
+   (copy_instruction
+-    (param)
++    (param
++      (param_name)
++      (param_value))
+     (path
+       (heredoc_marker))
+     (path)
+@@ -335,16 +360,26 @@ COPY --from=build /dest /
+       (heredoc_end)))
+   (run_instruction
+     (shell_command
+-      (shell_fragment)
++      (shell_fragment
++        (shell_double_quoted_string)
++        (shell_operator)
++        (shell_operator))
+       (line_continuation)
+-      (shell_fragment)
++      (shell_fragment
++        (shell_double_quoted_string)
++        (shell_operator)
++        (shell_operator))
+       (line_continuation)
+-      (shell_fragment)))
++      (shell_fragment
++        (shell_double_quoted_string)
++        (shell_operator))))
+   (from_instruction
+     (image_spec
+       (image_name)))
+   (copy_instruction
+-    (param)
++    (param
++      (param_name)
++      (param_value))
+     (path)
+     (path)))
+ 
+diff --git a/test/corpus/run.txt b/test/corpus/run.txt
+--- a/test/corpus/run.txt
++++ b/test/corpus/run.txt
+@@ -9,7 +9,8 @@ RUN echo "test"
+ (source_file
+   (run_instruction
+     (shell_command
+-      (shell_fragment))))
++      (shell_fragment
++        (shell_double_quoted_string)))))
+ 
+ ==================
+ Shell command multiline
+@@ -25,9 +26,11 @@ RUN echo "test" \
+ (source_file
+   (run_instruction
+     (shell_command
+-      (shell_fragment)
++      (shell_fragment
++        (shell_double_quoted_string))
+       (line_continuation)
+-      (shell_fragment)
++      (shell_fragment
++        (shell_double_quoted_string))
+       (line_continuation)
+       (shell_fragment))))
+ 
+@@ -44,7 +47,9 @@ RUN echo "test" \
+   (run_instruction
+     (shell_command
+       (shell_fragment
+-        (line_continuation)))))
++        (shell_double_quoted_string)
++        (line_continuation)
++        (shell_double_quoted_string)))))
+ 
+ ==================
+ Run with shell empty array
+@@ -85,11 +90,19 @@ run --mount=type=secret,id=aws,target=/root/.aws/credentials \
+ (source_file
+   (run_instruction
+     (mount_param
+-      (mount_param_param)
+-      (mount_param_param)
+-      (mount_param_param))
++      (mount_param_param
++        (mount_key)
++        (mount_value))
++      (mount_param_param
++        (mount_key)
++        (mount_value))
++      (mount_param_param
++        (mount_key)
++        (mount_value)))
+     (line_continuation)
+-    (param)
++    (param
++      (param_name)
++      (param_value))
+     (line_continuation)
+     (shell_command
+       (shell_fragment))))
+@@ -112,3 +125,22 @@ EOF
+     (heredoc_block
+       (heredoc_line)
+       (heredoc_end))))
++
++==================
++Shell literals and control operators
++==================
++
++RUN printf '%s' $APP_HOME && echo "ready" | cat
++
++---
++
++(source_file
++  (run_instruction
++    (shell_command
++      (shell_fragment
++        (shell_single_quoted_string)
++        (expansion
++          (variable))
++        (shell_operator)
++        (shell_double_quoted_string)
++        (shell_operator)))))
+diff --git a/test/corpus/stopsignal.txt b/test/corpus/stopsignal.txt
+--- a/test/corpus/stopsignal.txt
++++ b/test/corpus/stopsignal.txt
+@@ -7,7 +7,8 @@ STOPSIGNAL 9
+ ---
+ 
+ (source_file
+-	(stopsignal_instruction))
++	(stopsignal_instruction
++		(signal_value)))
+ 
+ ==================
+ Signal name
+@@ -18,7 +19,8 @@ STOPSIGNAL SIGKILL
+ ---
+ 
+ (source_file
+-	(stopsignal_instruction))
++	(stopsignal_instruction
++		(signal_value)))
+ 
+ =========================================================
+ Signal value with expansions
+@@ -30,10 +32,12 @@ STOPSIGNAL A$BC${DE}F
+ 
+ (source_file
+   (stopsignal_instruction
++    (signal_value)
+     (expansion
+       (variable))
+     (expansion
+-      (variable))))
++      (variable))
++    (signal_value)))
+ 
+ =========================================================
+ No space in signal value
+@@ -45,7 +49,8 @@ STOPSIGNAL A B
+ 
+ (source_file
+   (ERROR
+-    (stopsignal_instruction)))
++    (stopsignal_instruction
++		(signal_value))))
+ 
+ =========================================================
+ No space in signal value before expansion
+@@ -57,7 +62,8 @@ STOPSIGNAL A $B
+ 
+ (source_file
+   (stopsignal_instruction
+-    (ERROR)
++    (ERROR
++      (signal_value))
+     (expansion
+       (variable))))
+ 
+@@ -70,4 +76,5 @@ STOPSIGNAL A$ B
+ ---
+ 
+ (source_file
+-  (ERROR))
++  (ERROR
++    (signal_value)))

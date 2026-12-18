@@ -1,0 +1,53 @@
+====================
+Lists and quotations
+====================
+10. 2) - * + > >
+---
+
+(fragment
+  (ordered_marker
+    (number))
+  (ordered_marker
+    (number))
+  (punctuation)
+  (punctuation)
+  (punctuation)
+  (punctuation)
+  (punctuation))
+
+====================
+Checked and unchecked
+====================
+[x] [X] [ ]
+---
+
+(fragment
+  (checkbox
+    (checked))
+  (checkbox
+    (checked))
+  (checkbox))
+
+====================
+URI and email links
+====================
+<https://example.com/path?q=1> <ada@example.com>
+---
+
+(fragment
+  (autolink
+    (destination))
+  (autolink
+    (destination)))
+
+====================
+Footnote references
+====================
+[^calibration] [^escaped\]key]
+---
+
+(fragment
+  (footnote
+    (reference_key))
+  (footnote
+    (reference_key)))

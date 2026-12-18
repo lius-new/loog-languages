@@ -6,7 +6,21 @@
 
 (changes (deletion) @keyword)
 (changes (deletion "-" @keyword))
-(changes (addition "+" @string))
+(changes (addition ["+" "++" "+++" "++++"] @string))
+
+; A unified fragment can start directly with a location header, without a diff command.
+(source
+  (location)
+  . [
+    (context)
+    (deletion ["-" "--" "---" "----"] @keyword) @keyword
+    (addition ["+" "++" "+++" "++++"] @string)
+  ]+)
+
+(command "diff" @keyword (argument) @attribute)
+(file_change) @keyword
+(binary_change) @keyword
+(similarity) @keyword
 
 (filename) @function.builtin
 

@@ -1,0 +1,326 @@
+diff --git a/grammar.js b/grammar.js
+--- a/grammar.js
++++ b/grammar.js
+@@ -7,10 +7,13 @@ module.exports = grammar({
+ 
+   extras: ($) => [],
+ 
++  externals: ($) => [$._pi_attribute_name, $._pi_text, $._cdata_piece],
++  conflicts: ($) => [[$.prolog]],
++
+   inline: ($) => [$._eq],
+ 
+   rules: {
+-    document: ($) => seq(repeat($.prolog), repeat($.element), repeat($._misc)),
++    document: ($) => repeat(choice($.prolog, $.element, $._misc)),
+ 
+     /** Names and Tokens **/
+ 
+@@ -47,15 +50,15 @@ module.exports = grammar({
+     /** Literals **/
+ 
+     entity_value: ($) =>
+-      choice(('"', repeat(choice(/[^<&"]/, $.pe_reference, $.reference)), '"'),
+-      ("'", repeat(choice(/[^<&']/, $.pe_reference, $.reference)), "'")),
++      choice(seq('"', repeat(choice(/[^%&"]/, $.pe_reference, $.reference)), '"'),
++      seq("'", repeat(choice(/[^%&']/, $.pe_reference, $.reference)), "'")),
+ 
+     attribute_value: ($) => choice(
+       seq('"',repeat(choice(/[^<&"]/, $.reference)), '"'),
+       seq("'", repeat(choice(/[^<&']/, $.reference)), "'")
+     ),
+ 
+-    system_literal: ($) => choice(seq('"',/[^"]*/, '"'), seq("'", /[^']/, "'")),
++    system_literal: ($) => choice(seq('"',/[^"]*/, '"'), seq("'", /[^']*/, "'")),
+ 
+     pubid_literal: ($) => choice(
+       seq( '"', repeat(choice($.pubid_char, "'")), '"'),
+@@ -75,37 +78,38 @@ module.exports = grammar({
+ 
+     /** Processing instructions **/
+ 
+-    processing_instructions: ($) =>
+-      seq("<?", $.pi_target, optional(seq(/\s/, /. - [.'?>'.]/)), "?>"),
++    processing_instructions: ($) => seq("<?", $.pi_target,
++      optional(seq(S, repeat(seq($.pi_attribute, optional(S))), optional($.pi_data))), "?>"),
+ 
+-    pi_target: ($) => $._name, // This should exclude [Xx][Mm][Ll] eventually too
++    // The target is atomic so xml-model and xml-stylesheet cannot be split
++    // into the XML declaration keyword and a suffix.
++    pi_target: ($) => token(/[:_A-Za-z\u0080-\uFFFF][:_A-Za-z0-9.\-\u0080-\uFFFF]*/),
++    pi_attribute: ($) => seq(alias($._pi_attribute_name, $.attribute_name), $._eq,
++      alias(token(choice(/"[^"]*"/, /'[^']*'/)), $.attribute_value)),
++    pi_data: ($) => repeat1($._pi_text),
+ 
+     /** CDATA Sections **/
+ 
+-    cdata_sect: ($) => seq($._cdata_start, $.cdata, $._cdata_end),
++    cdata_sect: ($) => seq($._cdata_start, optional($.cdata), $._cdata_end),
+ 
+     _cdata_start: ($) => seq("<![", "CDATA", "["),
+ 
+-    cdata: ($) => /./,
++    cdata: ($) => repeat1($._cdata_piece),
+ 
+     _cdata_end: ($) => seq("]]>"),
+ 
+     /** Prolog **/
+ 
+-    prolog: ($) =>
+-      prec.right(
+-        choice(
+-          seq($.xml_decl, optional($._misc)),
+-          seq($.xml_decl, optional($._misc), $.doctype_decl, optional($._misc)),
+-          seq(optional($._misc), $.doctype_decl, optional($._misc))
+-        )
+-      ),
++    // Miscellaneous nodes can occur between declarations. Preserve the
++    // grouped prolog when a DTD follows, but keep trailing misc as siblings.
++    prolog: ($) => choice($.xml_decl, $.doctype_decl,
++      prec.dynamic(1, seq($.xml_decl, repeat($._misc), $.doctype_decl))),
+ 
+     xml_decl: ($) =>
+       seq(
+         "<?",
+         "xml",
+-        /\s/,
++        S,
+         $.version_info,
+         optional($.encoding_decl),
+         optional($.standalone_decl),
+@@ -165,7 +169,7 @@ module.exports = grammar({
+ 
+     standalone_decl: ($) =>
+       seq(
+-        /\s/,
++        S,
+         "standalone",
+         $._eq,
+         alias(token(in_quotes(choice("yes", "no"))), $.attribute_value)
+@@ -202,8 +206,8 @@ module.exports = grammar({
+       seq(
+         "<",
+         alias($._name, $.tag_name),
+-        repeat(seq(/\s/, $.attribute)),
+-        optional(/\s/),
++        repeat(seq(S, $.attribute)),
++        optional(S),
+         ">"
+       ),
+ 
+@@ -217,7 +221,7 @@ module.exports = grammar({
+         // TODO: Make sure closing tag matches opening tag?
+         "</",
+         alias($._name, $.tag_name),
+-        optional(/\s/),
++        optional(S),
+         ">"
+       ),
+ 
+@@ -241,8 +245,8 @@ module.exports = grammar({
+       seq(
+         "<",
+         alias($._name, $.tag_name),
+-        repeat(seq(/\s/, $.attribute)),
+-        optional(/\s/),
++        repeat(seq(S, $.attribute)),
++        optional(S),
+         "/>"
+       ),
+ 
+@@ -272,7 +276,7 @@ module.exports = grammar({
+ 
+     cp: ($) =>
+       seq(
+-        choice($._name, $.element_choice, $.element_seq),
++        choice(alias($._name, $.element_name), $.element_choice, $.element_seq),
+         optional(choice("?", "*", "+"))
+       ),
+ 
+@@ -322,7 +326,7 @@ module.exports = grammar({
+         /\s/,
+         alias($._name, $.attlist_name),
+         repeat($.attribute_def),
+-        optional(/\s/),
++        optional(S),
+         ">"
+       ),
+ 
+@@ -454,11 +458,11 @@ module.exports = grammar({
+       seq(
+         "<!",
+         "ENTITY",
+-        /\s/,
+-        $._name,
+-        /\s/,
++        S,
++        alias($._name, $.entity_name),
++        S,
+         $.entity_def,
+-        optional(/\s/),
++        optional(S),
+         ">"
+       ),
+ 
+@@ -466,13 +470,13 @@ module.exports = grammar({
+       seq(
+         "<!",
+         "ENTITY",
+-        /\s/,
++        S,
+         "%",
+         /\s/,
+-        $._name,
+-        /\s/,
++        alias($._name, $.entity_name),
++        S,
+         $.pe_def,
+-        optional(/\s/),
++        optional(S),
+         ">"
+       ),
+ 
+@@ -514,7 +518,7 @@ module.exports = grammar({
+     /** Encoding Declaration **/
+ 
+     encoding_decl: ($) =>
+-      seq(/\s/, "encoding", $._eq, alias($._enc_name, $.attribute_value)),
++      seq(S, "encoding", $._eq, alias($._enc_name, $.attribute_value)),
+ 
+     _enc_name: ($) =>
+       in_quotes(seq(/[A-Za-z]/, repeat(choice(/[A-Za-z0-9._]/, "-")))),
+@@ -529,7 +533,7 @@ module.exports = grammar({
+         alias($._name, $.notation_name),
+         /\s/,
+         choice($.external_id, $.public_id),
+-        optional(/\s/),
++        optional(S),
+         ">"
+       ),
+ 
+diff --git a/src/scanner.c b/src/scanner.c
+new file mode 100644
+--- /dev/null
++++ b/src/scanner.c
+@@ -0,0 +1,121 @@
++#include "tree_sitter/parser.h"
++#include <stdbool.h>
++#include <stdint.h>
++#include <stddef.h>
++
++enum TokenType {
++  PI_ATTRIBUTE_NAME,
++  PI_TEXT,
++  CDATA_PIECE,
++};
++
++static bool whitespace(int32_t value) {
++  return value == ' ' || value == '\t' || value == '\r' || value == '\n';
++}
++
++static bool name_start(int32_t value) {
++  return value == '_' || value == ':' || (value >= 'a' && value <= 'z') ||
++         (value >= 'A' && value <= 'Z') || value >= 0x80;
++}
++
++static bool name_char(int32_t value) {
++  return name_start(value) || (value >= '0' && value <= '9') ||
++         value == '-' || value == '.';
++}
++
++// A token ends before the first exact closing delimiter. A question mark
++// followed by anything other than '>' is ordinary instruction text.
++static bool pi_text(TSLexer *lexer, bool consumed) {
++  lexer->mark_end(lexer);
++  while (!lexer->eof(lexer)) {
++    if (lexer->lookahead == '?') {
++      lexer->advance(lexer, false);
++      if (lexer->lookahead == '>') break;
++    } else {
++      lexer->advance(lexer, false);
++    }
++    consumed = true;
++    lexer->mark_end(lexer);
++  }
++  if (consumed) lexer->result_symbol = PI_TEXT;
++  return consumed;
++}
++
++// Pseudo-attributes are recognized only when the complete quoted value is
++// present before the PI terminator. The lookahead does not consume the value.
++// General PI text, including unmatched quotes, remains legal opaque data.
++static bool pi_attribute_or_text(TSLexer *lexer, const bool *valid_symbols) {
++  if (!name_start(lexer->lookahead)) {
++    return valid_symbols[PI_TEXT] && pi_text(lexer, false);
++  }
++  do { lexer->advance(lexer, false); } while (name_char(lexer->lookahead));
++  lexer->mark_end(lexer);
++  while (whitespace(lexer->lookahead)) lexer->advance(lexer, false);
++  if (lexer->lookahead != '=') return valid_symbols[PI_TEXT] && pi_text(lexer, true);
++  lexer->advance(lexer, false);
++  while (whitespace(lexer->lookahead)) lexer->advance(lexer, false);
++  int32_t quote = lexer->lookahead;
++  if (quote != '"' && quote != '\'') return valid_symbols[PI_TEXT] && pi_text(lexer, true);
++  lexer->advance(lexer, false);
++  while (!lexer->eof(lexer)) {
++    if (lexer->lookahead == quote) {
++      lexer->result_symbol = PI_ATTRIBUTE_NAME;
++      return valid_symbols[PI_ATTRIBUTE_NAME];
++    }
++    if (lexer->lookahead == '?') {
++      lexer->advance(lexer, false);
++      if (lexer->lookahead == '>') break;
++    } else {
++      lexer->advance(lexer, false);
++    }
++  }
++  // Invalid pseudo-attribute lookahead: mark_end is still the end of the name.
++  // Return this portion as raw PI data. The next scan consumes the remainder.
++  if (valid_symbols[PI_TEXT]) {
++    lexer->result_symbol = PI_TEXT;
++    return true;
++  }
++  return false;
++}
++
++// Emit one raw piece before the exact ]]>, so a run of three or more closing
++// brackets retains the extra bracket(s) rather than swallowing the delimiter.
++static bool cdata_piece(TSLexer *lexer) {
++  if (lexer->eof(lexer)) return false;
++  if (lexer->lookahead == ']') {
++    lexer->advance(lexer, false);
++    lexer->mark_end(lexer);
++    if (lexer->lookahead == ']') {
++      lexer->advance(lexer, false);
++      if (lexer->lookahead == '>') return false;
++    }
++  } else {
++    do { lexer->advance(lexer, false); }
++    while (!lexer->eof(lexer) && lexer->lookahead != ']');
++    lexer->mark_end(lexer);
++  }
++  lexer->result_symbol = CDATA_PIECE;
++  return true;
++}
++
++void *tree_sitter_xml_external_scanner_create(void) { return NULL; }
++void tree_sitter_xml_external_scanner_destroy(void *payload) { (void)payload; }
++unsigned tree_sitter_xml_external_scanner_serialize(void *payload, char *buffer) {
++  (void)payload; (void)buffer; return 0;
++}
++void tree_sitter_xml_external_scanner_deserialize(void *payload, const char *buffer, unsigned length) {
++  (void)payload; (void)buffer; (void)length;
++}
++bool tree_sitter_xml_external_scanner_scan(void *payload, TSLexer *lexer, const bool *valid_symbols) {
++  (void)payload;
++  // Recovery can mark all external tokens valid. The parser should recover
++  // its own delimiter state, rather than interpreting unrelated text as CDATA.
++  if (valid_symbols[CDATA_PIECE] && !valid_symbols[PI_ATTRIBUTE_NAME] && !valid_symbols[PI_TEXT])
++    return cdata_piece(lexer);
++  if (valid_symbols[CDATA_PIECE]) return false;
++  if (valid_symbols[PI_ATTRIBUTE_NAME] && !whitespace(lexer->lookahead))
++    return pi_attribute_or_text(lexer, valid_symbols);
++  if (valid_symbols[PI_TEXT] && !whitespace(lexer->lookahead))
++    return pi_text(lexer, false);
++  return false;
++}

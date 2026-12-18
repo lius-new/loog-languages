@@ -1,46 +1,34 @@
-; Loog supplement to the upstream highlights.scm, appended after it so these win ties.
-; Upstream paints attribute/member names as variables and numbers as generic constants,
-; gives every block type (even top-level `resource`/`variable`) the builtin-type colour,
-; and treats type constructors such as `map(...)` as method calls.
-
+; Loog supplement to the upstream HCL grammar. Structural syntactic contexts
+; separate block names, keys, traversal members, type constructors and calls.
 (numeric_lit) @number
+(variable_expr (identifier) @variable)
+((variable_expr (identifier) @type.builtin)
+  (#any-of? @type.builtin "bool" "string" "number" "object" "tuple" "list" "map" "set" "any"))
 
-; Attribute names, object keys and traversal members are properties.
-(attribute
-  (identifier) @property)
+; Terraform named-value namespaces are distinguished only in traversal syntax.
+((_ (variable_expr (identifier) @variable.builtin) . (get_attr))
+  (#any-of? @variable.builtin "var" "local" "path" "each" "count" "data" "terraform" "module" "self"))
+(for_intro (identifier) @variable)
+(attribute (identifier) @property)
+(object_elem key: (expression (variable_expr (identifier) @property)))
+(get_attr (identifier) @property)
+((_ (variable_expr (identifier) @_path) . (get_attr (identifier) @variable.builtin))
+  (#eq? @_path "path")
+  (#any-of? @variable.builtin "root" "cwd" "module"))
 
-(object_elem
-  key: (expression
-    (variable_expr
-      (identifier) @property)))
+(block . (identifier) @keyword)
+(function_call (identifier) @function)
+((function_call (identifier) @type.builtin)
+  (#any-of? @type.builtin "bool" "string" "number" "object" "tuple" "list" "map" "set" "any" "optional"))
 
-(get_attr
-  (identifier) @property)
+; Object-comprehension arrows and both branches of the conditional are operators.
+(for_object_expr "=>" @operator)
+(conditional ["?" ":"] @operator)
 
-; The path.* members upstream knows stay builtin (restates upstream after the rule above).
-(get_attr
-  (identifier) @variable.builtin
-  (#match? @variable.builtin "^(root|cwd|module)$"))
-
-; Top-level block types (`resource`, `variable`, `terraform`, ...) and `dynamic` are keywords.
-(config_file
-  (body
-    (block
-      .
-      (identifier) @keyword)))
-
-((block
-  .
-  (identifier) @keyword)
-  (#eq? @keyword "dynamic"))
-
-; Calls are functions; type constructors are types.
-(function_call
-  (identifier) @function)
-
-((function_call
-  (identifier) @type.builtin)
-  (#match? @type.builtin "^(bool|string|number|object|tuple|list|map|set|any)$"))
-
-; The heredoc's closing marker (`EOT`).
-(heredoc_identifier) @constant
+; The enclosing template fills literal whitespace omitted by the external
+; scanner. Embedded expression nodes and delimiters have their own captures.
+(quoted_template) @string
+(string_lit) @string
+(heredoc_template) @string
+(heredoc_start) @operator
+(heredoc_identifier) @tag

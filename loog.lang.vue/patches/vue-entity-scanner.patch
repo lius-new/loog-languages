@@ -1,0 +1,144 @@
+diff --git a/src/scanner.c b/src/scanner.c
+index 32c16c5..a9bb8cb 100644
+--- a/src/scanner.c
++++ b/src/scanner.c
+@@ -303,6 +303,47 @@ static bool scan_self_closing_tag_delimiter(Scanner *scanner, TSLexer *lexer) {
+     return false;
+ }
+ 
++static bool is_ascii_alpha(int32_t c) {
++    return (unsigned)((c | 0x20) - 'a') < 26;
++}
++
++static bool is_ascii_digit(int32_t c) {
++    return (unsigned)(c - '0') < 10;
++}
++
++// Match the inherited HTML entity forms, with a required terminator in prose.
++// Bare ampersands and incomplete character references remain ordinary text.
++static bool scan_semicolon_entity(TSLexer *lexer) {
++    advance(lexer); // '&'
++    if (lexer->lookahead == '#') {
++        advance(lexer);
++        bool hex = lexer->lookahead == 'x' || lexer->lookahead == 'X';
++        if (hex) {
++            advance(lexer);
++        }
++        unsigned digits = 0;
++        while (is_ascii_digit(lexer->lookahead) ||
++               (hex && (unsigned)((lexer->lookahead | 0x20) - 'a') < 6)) {
++            advance(lexer);
++            if (++digits > (hex ? 6 : 5)) {
++                return false;
++            }
++        }
++        return digits > 0 && lexer->lookahead == ';';
++    }
++    if (!is_ascii_alpha(lexer->lookahead)) {
++        return false;
++    }
++    unsigned letters = 0;
++    do {
++        advance(lexer);
++        if (++letters > 30) {
++            return false;
++        }
++    } while (is_ascii_alpha(lexer->lookahead));
++    return lexer->lookahead == ';';
++}
++
+ static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
+     bool is_error_recovery = valid_symbols[START_TAG_NAME] && valid_symbols[RAW_TEXT];
+     if (!is_error_recovery && lexer->lookahead != '<' &&
+@@ -336,6 +377,19 @@ static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
+                     advanced_once = true;
+                     break;
+ 
++                case '&':
++                    if (valid_symbols[TEXT_FRAGMENT] && !valid_symbols[INTERPOLATION_TEXT]) {
++                        lexer->mark_end(lexer);
++                        if (scan_semicolon_entity(lexer)) {
++                            lexer->result_symbol = TEXT_FRAGMENT;
++                            return advanced_once;
++                        }
++                    } else {
++                        advance(lexer);
++                    }
++                    advanced_once = true;
++                    break;
++
+                 case '}':
+                     if (valid_symbols[INTERPOLATION_TEXT]) {
+                         lexer->mark_end(lexer);
+diff --git a/test/corpus/loog-entities.txt b/test/corpus/loog-entities.txt
+new file mode 100644
+--- /dev/null
++++ b/test/corpus/loog-entities.txt
+@@ -0,0 +1,67 @@
++================================================================================
++Complete text entities at interpolation and text boundaries
++================================================================================
++
++<template><p>&amp;&hellip;Loading&#38; &#12345; &#x41; &#X10FFFF; {{ value }}&lt;</p></template>
++
++--------------------------------------------------------------------------------
++
++(document
++  (template_element
++    (start_tag (tag_name))
++    (element
++      (start_tag (tag_name))
++      (entity)
++      (entity)
++      (text)
++      (entity)
++      (text)
++      (entity)
++      (text)
++      (entity)
++      (text)
++      (entity)
++      (text)
++      (interpolation (raw_text))
++      (entity)
++      (end_tag (tag_name)))
++    (end_tag (tag_name))))
++
++================================================================================
++Bare ampersands and incomplete lexical references remain text
++================================================================================
++
++<template><p>this & that, R&D, &amp, &1; &#; &#x; &#123456; &#12345678; &#x1234567; &sup2; &ABCDEFGHIJKLMNOPQRSTUVWXYZabcde; &{{ value }}</p></template>
++
++--------------------------------------------------------------------------------
++
++(document
++  (template_element
++    (start_tag (tag_name))
++    (element
++      (start_tag (tag_name))
++      (text)
++      (interpolation (raw_text))
++      (end_tag (tag_name)))
++    (end_tag (tag_name))))
++
++================================================================================
++Ampersands in JavaScript interpolations remain embedded expressions
++================================================================================
++
++<template><p>{{ value & mask }} {{ '&amp;' }} {{ a && b }}</p></template>
++
++--------------------------------------------------------------------------------
++
++(document
++  (template_element
++    (start_tag (tag_name))
++    (element
++      (start_tag (tag_name))
++      (interpolation (raw_text))
++      (text)
++      (interpolation (raw_text))
++      (text)
++      (interpolation (raw_text))
++      (end_tag (tag_name)))
++    (end_tag (tag_name))))

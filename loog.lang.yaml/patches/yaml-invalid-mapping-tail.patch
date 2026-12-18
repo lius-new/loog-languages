@@ -1,0 +1,90 @@
+diff --git a/grammar.js b/grammar.js
+index b8b36d0..8d7752e 100644
+--- a/grammar.js
++++ b/grammar.js
+@@ -69,6 +69,8 @@ module.exports = grammar({
+     $._bl,
+     $.comment,
+ 
++    $._invalid_mapping_colon,
++    $.invalid_mapping_text,
+     $._err_rec,
+   ],
+ 
+@@ -309,6 +311,11 @@ module.exports = grammar({
+         $._r_flw_val_blk,
+         $._br_flw_val_blk,
+       ))),
++      optional($.invalid_mapping_tail),
++    ),
++    invalid_mapping_tail: $ => seq(
++      $._invalid_mapping_colon,
++      optional($.invalid_mapping_text),
+     ),
+ 
+     // block scalar
+@@ -624,6 +631,7 @@ module.exports.grammar = global_alias(global_alias(module.exports.grammar, {
+   ..._('?', '_r_blk_key_bgn', '_br_blk_key_bgn', '_b_blk_key_bgn'),
+   ..._(':', '_r_blk_val_bgn', '_br_blk_val_bgn', '_b_blk_val_bgn'),
+   ..._(':', '_r_blk_imp_bgn'),
++  ..._(':', '_invalid_mapping_colon'),
+   ..._('|', '_r_blk_lit_bgn', '_br_blk_lit_bgn'),
+   ..._('>', '_r_blk_fld_bgn', '_br_blk_fld_bgn'),
+   ..._('[', '_r_flw_seq_bgn', '_br_flw_seq_bgn', '_b_flw_seq_bgn'),
+diff --git a/src/scanner.c b/src/scanner.c
+index e13efc5..46397d5 100644
+--- a/src/scanner.c
++++ b/src/scanner.c
+@@ -62,6 +62,8 @@ typedef enum {
+     BL,
+     COMMENT,
+ 
++    INVALID_MAPPING_COLON,
++    INVALID_MAPPING_TEXT,
+     ERR_REC,
+ } TokenType;
+ 
+@@ -905,6 +907,21 @@ static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
+     bool is_b = has_nwl && leading_spaces == cur_ind && !has_tab_ind;
+     bool is_s = bgn_col == 0;
+ 
++    if (valid_symbols[INVALID_MAPPING_TEXT] && !valid_symbols[ERR_REC] && is_r) {
++        bool previous_space = false;
++        while (lexer->lookahead != 0 && !is_nwl(lexer->lookahead)) {
++            if (lexer->lookahead == '#' && previous_space) {
++                break;
++            }
++            previous_space = is_wsp(lexer->lookahead);
++            adv(scanner, lexer);
++            if (!previous_space) {
++                mrk_end(scanner, lexer);
++            }
++        }
++        RET_SYM(INVALID_MAPPING_TEXT);
++    }
++
+     if (valid_symbols[R_DIR_YML_VER] && is_r) {
+         return scn_dir_yml_ver(scanner, lexer, R_DIR_YML_VER);
+     }
+@@ -1175,8 +1192,9 @@ static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
+         bool is_r_blk_imp_bgn = valid_symbols[R_BLK_IMP_BGN] && is_r;
+         bool is_r_flw_njv_bgn = valid_symbols[R_FLW_NJV_BGN] && is_r;
+         bool is_br_flw_njv_bgn = valid_symbols[BR_FLW_NJV_BGN] && is_br;
++        bool is_invalid_mapping_colon = valid_symbols[INVALID_MAPPING_COLON] && !valid_symbols[ERR_REC] && is_r;
+         if (is_r_blk_val_bgn || is_br_blk_val_bgn || is_b_blk_val_bgn || is_r_blk_imp_bgn || is_r_flw_njv_bgn ||
+-            is_br_flw_njv_bgn) {
++            is_br_flw_njv_bgn || is_invalid_mapping_colon) {
+             adv(scanner, lexer);
+             bool is_lka_wht = is_wht(lexer->lookahead);
+             if (is_lka_wht) {
+@@ -1199,6 +1217,10 @@ static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
+                     mrk_end(scanner, lexer);
+                     RET_SYM(R_BLK_IMP_BGN);
+                 }
++                if (is_invalid_mapping_colon) {
++                    mrk_end(scanner, lexer);
++                    RET_SYM(INVALID_MAPPING_COLON);
++                }
+             }
+             if (is_lka_wht || lexer->lookahead == ',' || lexer->lookahead == ']' || lexer->lookahead == '}') {
+                 if (is_r_flw_njv_bgn) {

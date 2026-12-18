@@ -38,6 +38,7 @@ const CONFIG = {
     "vue": {
       "source": "vue",
       "path": ".",
+      "sourcePatch": "patches/vue-entity-scanner.patch",
       "highlights": [
         {
           "source": "loog-queries",
@@ -122,6 +123,14 @@ for (const file of CONFIG.files) {
 
 const used = new Set();
 async function compile(name, grammar, directory, output) {
+  if (grammar.sourcePatch) {
+    const generated = path.join(work, 'generated', name);
+    fs.rmSync(generated, {recursive: true, force: true});
+    fs.mkdirSync(path.dirname(generated), {recursive: true});
+    fs.cpSync(directory, generated, {recursive: true});
+    execFileSync('git', ['-c', 'core.autocrlf=false', 'apply', '--whitespace=error', path.join(here, ...grammar.sourcePatch.split('/'))], {cwd: generated, stdio: 'inherit'});
+    directory = generated;
+  }
   run(['build', '--wasm', '--output', output, directory]);
 }
 
@@ -165,6 +174,9 @@ for (const name of [...used].sort()) {
 }
 const license = found.has('NOASSERTION') ? 'NOASSERTION' : [...found].sort().join(' AND ');
 if (license !== manifest.license) throw new Error(`the sources are licensed ${license}, the manifest says ${manifest.license}; update the manifest`);
+for (const [name, grammar] of Object.entries(CONFIG.grammars)) {
+  if (grammar.sourcePatch) provenance.push(`- ${name} local grammar patch: ${grammar.sourcePatch}\n`);
+}
 fs.writeFileSync(path.join(folder, 'PROVENANCE.md'), `# ${manifest.name}\n\nBuilt from pinned sources with the Tree-sitter CLI.\n\n${provenance.join('')}`);
 
 // A .loogext is a gzip tar whose one root folder is the extension id.

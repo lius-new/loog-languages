@@ -113,7 +113,18 @@ for (const file of CONFIG.files) {
 
 const used = new Set();
 async function compile(name, grammar, directory, output) {
-  run(['build', '--wasm', '--output', output, directory]);
+  // Keep the verified upstream archive and extracted source pristine. Generate
+  // the parser from the local grammar/scanner patch in a separate work copy.
+  const grammarWork = fs.mkdtempSync(path.join(work, 'dockerfile-grammar-'));
+  try {
+    fs.cpSync(directory, grammarWork, {recursive: true});
+    execFileSync('git', ['apply', '--unsafe-paths', '--whitespace=error',
+      path.join(here, 'patches', 'dockerfile-grammar.patch')], {cwd: grammarWork, stdio: 'inherit'});
+    run(['generate'], {cwd: grammarWork});
+    run(['build', '--wasm', '--output', output, grammarWork]);
+  } finally {
+    fs.rmSync(grammarWork, {recursive: true, force: true});
+  }
 }
 
 for (const [name, grammar] of Object.entries(CONFIG.grammars)) {
@@ -157,6 +168,8 @@ for (const name of [...used].sort()) {
 const license = found.has('NOASSERTION') ? 'NOASSERTION' : [...found].sort().join(' AND ');
 if (license !== manifest.license) throw new Error(`the sources are licensed ${license}, the manifest says ${manifest.license}; update the manifest`);
 fs.writeFileSync(path.join(folder, 'PROVENANCE.md'), `# ${manifest.name}\n\nBuilt from pinned sources with the Tree-sitter CLI.\n\n${provenance.join('')}`);
+fs.appendFileSync(path.join(folder, 'PROVENANCE.md'),
+  `\nDockerfile grammar adjustments: patches/dockerfile-grammar.patch (${sha256(fs.readFileSync(path.join(here, 'patches', 'dockerfile-grammar.patch')))}).\n`);
 
 // A .loogext is a gzip tar whose one root folder is the extension id.
 const output = path.join(dist, `${manifest.id}-${manifest.version}-any.loogext`);

@@ -1,0 +1,111 @@
+==================
+Inline math tokens
+==================
+$x_{i,j}=\frac{1}{2}+\alpha$
+---
+
+(formula
+  (math_delimiter)
+  (variable)
+  (operator)
+  (punctuation)
+  (variable)
+  (punctuation)
+  (variable)
+  (punctuation)
+  (operator)
+  (command)
+  (punctuation)
+  (number)
+  (punctuation)
+  (punctuation)
+  (number)
+  (punctuation)
+  (operator)
+  (command)
+  (math_delimiter))
+
+=======================
+Display environment
+=======================
+\begin{align*}
+x &= 1.25\,y \\ \label{eq:energy}
+\end{align*}
+---
+
+(formula
+  (environment
+    (command)
+    (environment_name))
+  (variable)
+  (punctuation)
+  (operator)
+  (number)
+  (command)
+  (variable)
+  (command)
+  (reference
+    (command)
+    (reference_key))
+  (environment
+    (command)
+    (environment_name)))
+
+==========================
+Text islands and references
+==========================
+\text{ordinary words and $p=2$, \textbf{nested 2}, \ref{fig:one}, \% and \(q\)}
+---
+
+(formula
+  (text_command
+    (command)
+    (text_group
+      (text_word)
+      (text_inline_math
+        (variable)
+        (operator)
+        (number))
+      (text_word)
+      (text_command
+        (command)
+        (text_group
+          (text_word)))
+      (text_word)
+      (reference
+        (command)
+        (reference_key))
+      (text_word)
+      (literal_escape)
+      (text_word)
+      (text_inline_math
+        (variable)))))
+
+=====================
+Escapes and comments
+=====================
+\[ x^2 + \# + \_ + #1 + \% + \, % math comment
+  -2.5~y \]
+---
+
+(formula
+  (math_delimiter)
+  (variable)
+  (operator)
+  (number)
+  (operator)
+  (literal_escape)
+  (operator)
+  (literal_escape)
+  (operator)
+  (parameter)
+  (operator)
+  (literal_escape)
+  (operator)
+  (command)
+  (comment)
+  (operator)
+  (number)
+  (literal_escape)
+  (variable)
+  (math_delimiter))

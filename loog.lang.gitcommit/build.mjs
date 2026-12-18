@@ -45,12 +45,14 @@ const CONFIG = {
         }
       ],
       "captureMap": {
-        "markup.heading": "string",
+        "markup.heading": "_heading",
         "markup.link": "string",
         "spell": "_spell",
         "nospell": "_nospell",
         "none": "_none"
       },
+      "grammarOverlay": "local/grammar-overlay.cjs",
+      "scannerOverlay": "local/scanner-overlay.c",
       "optimize": false,
       "support": [
         {
@@ -191,12 +193,31 @@ async function compile(name, grammar, directory, output) {
     '-I', '.', 'parser.c', ...(fs.existsSync(path.join(sources, 'scanner.c')) ? ['scanner.c'] : []), ...support], {cwd: sources, stdio: 'inherit'});
 }
 
+function prepareGrammar(name, grammar, directory) {
+  if (!grammar.grammarOverlay) return directory;
+  // Keep the hashed upstream source immutable. Recreate a private build copy
+  // and regenerate from the versioned overlay with the pinned Tree-sitter CLI.
+  const generated = path.join(work, 'generated', name);
+  fs.rmSync(generated, {recursive: true, force: true});
+  fs.mkdirSync(path.dirname(generated), {recursive: true});
+  fs.cpSync(directory, generated, {recursive: true});
+  fs.copyFileSync(path.join(generated, 'grammar.js'), path.join(generated, 'grammar-upstream.js'));
+  fs.copyFileSync(path.join(here, grammar.grammarOverlay), path.join(generated, 'grammar.js'));
+  if (grammar.scannerOverlay) {
+    const scanner = path.join(generated, 'src', 'scanner.c');
+    fs.copyFileSync(scanner, path.join(generated, 'src', 'scanner-upstream.c'));
+    fs.copyFileSync(path.join(here, grammar.scannerOverlay), scanner);
+  }
+  run(['generate', '--abi', '15'], {cwd: generated});
+  return generated;
+}
+
 for (const [name, grammar] of Object.entries(CONFIG.grammars)) {
   used.add(grammar.source);
   const directory = path.join(await source(grammar.source), ...grammar.path.split('/'));
   if (!fs.existsSync(path.join(directory, 'src', 'parser.c'))) throw new Error(`${name}: the source has no src/parser.c`);
   const output = path.join(folder, `tree-sitter-${name}.wasm`);
-  await compile(name, grammar, directory, output);
+  await compile(name, grammar, prepareGrammar(name, grammar, directory), output);
 
   for (const kind of ['highlights', 'injections']) {
     const references = grammar[kind] ?? [];

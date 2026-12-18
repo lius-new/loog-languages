@@ -1,0 +1,240 @@
+diff --git a/grammar.js b/grammar.js
+index f949621..d7ba081 100644
+--- a/grammar.js
++++ b/grammar.js
+@@ -5,6 +5,12 @@ const PREC = {
+   EMPTY : 3
+ }
+ 
++// PowerShell names these numeric suffixes and switch modifiers without
++// regard to ASCII letter case.
++const numericMultiplier = /[kKmMgGtTpP][bB]/;
++const caseInsensitive = value => new RegExp(value.replace(/[a-z]/gi, letter =>
++  `[${letter.toLowerCase()}${letter.toUpperCase()}]`));
++
+ module.exports = grammar({
+   name: 'powershell',
+ 
+@@ -71,19 +77,19 @@ module.exports = grammar({
+     ),
+ 
+     decimal_integer_literal: $ => token(seq(
+-      /[0-9]+/, optional(choice("l", "d")), optional(choice("kb", "mb", "gb", "tb", "pb"))
++      /[0-9]+/, optional(/[lLdD]/), optional(numericMultiplier)
+     )),
+ 
+     hexadecimal_integer_literal: $ => token(seq(
+-      "0x", /[0-9a-fA-F]+/, optional("l"), optional(choice("kb", "mb", "gb", "tb", "pb"))
++      /0[xX]/, /[0-9a-fA-F]+/, optional(/[lL]/), optional(numericMultiplier)
+     )),
+ 
+     // Real Literals
+ 
+     real_literal: $ => token(choice(
+-      seq(/[0-9]+\.[0-9]+/, optional(token(seq("e", optional(choice("+", "-")), /[0-9]+/))), optional(choice("kb", "mb", "gb", "tb", "pb"))),
+-      seq(/\.[0-9]+/, optional(token(seq("e", optional(choice("+", "-")), /[0-9]+/))), optional(choice("kb", "mb", "gb", "tb", "pb"))),
+-      seq(/[0-9]+/, token(seq("e", optional(choice("+", "-")), /[0-9]+/)), optional(choice("kb", "mb", "gb", "tb", "pb")))
++      seq(/[0-9]+\.[0-9]+/, optional(token(seq(/[eE]/, optional(choice("+", "-")), /[0-9]+/))), optional(numericMultiplier)),
++      seq(/\.[0-9]+/, optional(token(seq(/[eE]/, optional(choice("+", "-")), /[0-9]+/))), optional(numericMultiplier)),
++      seq(/[0-9]+/, token(seq(/[eE]/, optional(choice("+", "-")), /[0-9]+/)), optional(numericMultiplier))
+     )),
+ 
+     // String literal
+@@ -103,8 +109,8 @@ module.exports = grammar({
+           $.variable,
+           $.sub_expression,
+           token.immediate(/\$(`.{1}|`\n|[\s\\])/),
+-          token.immediate(/`.{1}|`\n/),
+-          token.immediate("\"\""),
++          alias(token.immediate(/`.{1}|`\n/), $.string_escape),
++          alias(token.immediate("\"\""), $.string_escape),
+           token.immediate("$"),
+         )
+       ),
+@@ -113,7 +119,7 @@ module.exports = grammar({
+     ),
+ 
+     expandable_here_string_literal: $ => seq(
+-      /@\" *\n/,
++      /@\" *\r?\n/,
+       repeat(
+         choice(
+           token.immediate(/[^\$\n`]+/),
+@@ -122,22 +128,22 @@ module.exports = grammar({
+           token.immediate(/\n+[^\"\n]/),
+           token.immediate(/\n+\"[^@]/),
+           token.immediate("$"),
+-          token.immediate(/`.{1}|`\n/)
++          alias(token.immediate(/`.{1}|`\n/), $.string_escape)
+         )
+       ),
+       token.immediate(/\n+\"@/)
+     ),
+ 
+-    verbatim_string_characters: $ => token(seq(
++    verbatim_string_characters: $ => seq(
+       "'",
+       repeat(
+         choice(
+-          /[^']+/,
+-          "''"
++          token.immediate(/[^']+/),
++          alias(token.immediate("''"), $.string_escape)
+         )
+       ),
+-      "'"
+-    )),
++      token.immediate("'")
++    ),
+ 
+     verbatim_here_string_characters: $ => token(
+       seq(
+@@ -217,7 +223,7 @@ module.exports = grammar({
+       $.braced_variable
+     ),
+ 
+-    braced_variable: $=> /\${[^}]+}/,
++    braced_variable: $=> /\$\{[^}]+\}/,
+ 
+     // Commands
+     generic_token: $ => token(
+@@ -226,6 +232,10 @@ module.exports = grammar({
+ 
+     _command_token: $ => token(/[^\(\)\{\}\s;]+/),
+ 
++    // Quoted switch values remain literal expressions now that quoted
++    // strings are composed of tokens instead of a single lexical token.
++    _switch_command_token: $ => token(prec(-1, /[^\(\)\{\}\s;]+/)),
++
+     // Parameters
+     command_parameter: $ => token(
+       choice(
+@@ -340,20 +350,20 @@ module.exports = grammar({
+     switch_parameters: $ => repeat1($.switch_parameter),
+ 
+     switch_parameter: $ => choice(
+-      "-regex",
+-      "-wildcard",
+-      "-exact",
+-      "-casesensitive",
+-      "-parallel"
++      caseInsensitive("-regex"),
++      caseInsensitive("-wildcard"),
++      caseInsensitive("-exact"),
++      caseInsensitive("-casesensitive"),
++      caseInsensitive("-parallel")
+     ),
+ 
+     switch_condition: $ => choice(
+       seq("(", $.pipeline, ")"),
+-      seq("-file", $.switch_filename)
++      seq(caseInsensitive("-file"), $.switch_filename)
+     ),
+ 
+     switch_filename: $ => choice(
+-      $._command_token,
++      $._switch_command_token,
+       $._primary_expression
+     ),
+ 
+@@ -364,7 +374,7 @@ module.exports = grammar({
+     switch_clause: $ => seq($.switch_clause_condition, $.statement_block, $._statement_terminator, repeat(";")),
+ 
+     switch_clause_condition: $ => choice(
+-      $._command_token,
++      $._switch_command_token,
+       $._primary_expression
+     ),
+ 
+@@ -536,8 +546,8 @@ module.exports = grammar({
+           /[^\$"`]+/,
+           $.variable,
+           /\$`(.{1}|`\n)/,
+-          /`.{1}|`\n/,
+-          "\"\"",
++          alias(/`.{1}|`\n/, $.string_escape),
++          alias("\"\"", $.string_escape),
+           $.sub_expression
+         )
+       ),
+diff --git a/corpus/commands.txt b/corpus/commands.txt
+index c8a20ce..239d874 100644
+--- a/corpus/commands.txt
++++ b/corpus/commands.txt
+@@ -182,7 +182,11 @@ ie""x'' "p`"`"w''d`"`""
+         (command_elements
+           (command_argument_sep)
+           (string_literal
+-            (expandable_string_literal)))))))
++            (expandable_string_literal
++              (string_escape)
++              (string_escape)
++              (string_escape)
++              (string_escape))))))))
+ 
+ ===
+ Native command
+diff --git a/corpus/loops.txt b/corpus/loops.txt
+index 47525f3..8003ef0 100644
+--- a/corpus/loops.txt
++++ b/corpus/loops.txt
+@@ -276,6 +276,7 @@ for ($($i = 0;$j = 0); $i -lt 10; $i++)
+                             (unary_expression
+                               (string_literal
+                                 (expandable_string_literal
++                                  (string_escape)
+                                   (variable)))))))))))))
+           (pipeline
+             (logical_expression
+@@ -289,6 +290,7 @@ for ($($i = 0;$j = 0); $i -lt 10; $i++)
+                             (unary_expression
+                               (string_literal
+                                 (expandable_string_literal
++                                  (string_escape)
+                                   (variable))))))))))))))))))
+ 
+ ===
+diff --git a/corpus/strings.txt b/corpus/strings.txt
+index fa1a877..93e0845 100644
+--- a/corpus/strings.txt
++++ b/corpus/strings.txt
+@@ -216,7 +216,8 @@ Strings : expandle here string
+                     (array_literal_expression
+                       (unary_expression
+                         (string_literal
+-                          (expandable_here_string_literal))))))))))))))
++                          (expandable_here_string_literal
++                            (string_escape)))))))))))))))
+ 
+ ===
+ Strings : expandle here string with var
+@@ -291,7 +292,8 @@ Strings : escape variable and print dollar
+                     (array_literal_expression
+                       (unary_expression
+                         (string_literal
+-                          (expandable_string_literal))))))))))))))
++                          (expandable_string_literal
++                            (string_escape)))))))))))))))
+ 
+ 
+ ===
+@@ -434,7 +436,8 @@ Strings : Escaped variable in double quoted string
+                     (array_literal_expression
+                       (unary_expression
+                         (string_literal
+-                          (expandable_string_literal))))))))))))))
++                          (expandable_string_literal
++                            (string_escape)))))))))))))))
+ 
+ ===
+ Strings : Escaped brace variable in double quoted string
+@@ -457,7 +460,8 @@ Strings : Escaped brace variable in double quoted string
+                     (array_literal_expression
+                       (unary_expression
+                         (string_literal
+-                          (expandable_string_literal))))))))))))))
++                          (expandable_string_literal
++                            (string_escape)))))))))))))))
+ 
+ ===
+ Strings : Regexp

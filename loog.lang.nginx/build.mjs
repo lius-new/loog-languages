@@ -17,7 +17,9 @@ const CONFIG = {
     "CHANGELOG.md",
     "icon.svg",
     "queries/nginx/loog-tokens.scm",
-    "queries/nginx/loog.scm"
+    "queries/nginx/loog.scm",
+    "queries/nginx/loog-injections.scm",
+    "queries/nginx_argument/highlights.scm"
   ],
   "sources": {
     "nginx": {
@@ -52,6 +54,7 @@ const manifest = JSON.parse(fs.readFileSync(path.join(here, 'manifest.json'), 'u
 const work = path.join(here, '.work'), dist = path.join(here, 'dist');
 const cli = path.join(here, 'node_modules', 'tree-sitter-cli', 'cli.js');
 const grammarPatch = path.join(here, 'patches', 'nginx-grammar.patch');
+const structurePatch = path.join(here, 'patches', 'nginx-structure.patch');
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const run = (args, options = {}) => execFileSync(process.execPath, [cli, ...args], {stdio: 'inherit', ...options});
 
@@ -74,7 +77,7 @@ async function source(name) {
       fs.writeFileSync(archive + '.partial', bytes);
       fs.renameSync(archive + '.partial', archive);
     }
-    const patchHash = sha256(fs.readFileSync(grammarPatch));
+    const patchHash = sha256(Buffer.concat([fs.readFileSync(grammarPatch), fs.readFileSync(structurePatch)]));
     const content = path.join(work, 'sources', sha256(`${spec.sha256}:${patchHash}`));
     if (!fs.existsSync(path.join(content, '.patched'))) {
       fs.rmSync(content, {recursive: true, force: true});
@@ -84,6 +87,10 @@ async function source(name) {
       execFileSync('git', ['apply', '--unidiff-zero', '--whitespace=error', grammarPatch], {
         cwd: content, env: {...process.env, GIT_CEILING_DIRECTORIES: path.dirname(content)}, stdio: 'inherit',
       });
+      // The upstream grammar source uses CRLF; normalize its source copy before the contextual patch.
+      const grammarFile = path.join(content, 'grammar.js');
+      fs.writeFileSync(grammarFile, fs.readFileSync(grammarFile, 'utf8').replace(/\r\n/g, '\n'));
+      execFileSync('git', ['apply', '--whitespace=error', structurePatch], {cwd: content, stdio: 'inherit'});
       run(['generate'], {cwd: content});
       fs.writeFileSync(path.join(content, '.patched'), patchHash);
     }
@@ -143,13 +150,30 @@ for (const [name, grammar] of Object.entries(CONFIG.grammars)) {
     fs.writeFileSync(file, rewriteCaptures(texts.join('\n'), kind === 'highlights' ? grammar.captureMap : {}));
   }
 }
+// Compile the local argument grammar used only for host-recognized opaque ranges.
+const argumentDirectory = path.join(work, 'generated', 'nginx_argument');
+fs.mkdirSync(argumentDirectory, {recursive: true});
+fs.copyFileSync(path.join(here, 'local', 'nginx-argument.cjs'), path.join(argumentDirectory, 'grammar.js'));
+fs.mkdirSync(path.join(argumentDirectory, 'test', 'corpus'), {recursive: true});
+fs.copyFileSync(path.join(here, 'local', 'nginx-argument-corpus.txt'), path.join(argumentDirectory, 'test', 'corpus', 'roles.txt'));
+fs.writeFileSync(path.join(argumentDirectory, 'package.json'), JSON.stringify({type: 'commonjs'}));
+fs.writeFileSync(path.join(argumentDirectory, 'tree-sitter.json'), JSON.stringify({
+  grammars: [{name: 'nginx_argument', camelcase: 'NginxArgument', scope: 'source.nginx_argument', path: '.'}],
+  metadata: {version: manifest.version, license: 'MIT'},
+  bindings: {},
+}));
+run(['generate', '--abi', '14'], {cwd: argumentDirectory});
+run(['test'], {cwd: argumentDirectory});
+run(['build', '--wasm', '--output', path.join(folder, 'tree-sitter-nginx_argument.wasm'), argumentDirectory]);
+fs.mkdirSync(path.join(folder, 'licenses'), {recursive: true});
+fs.copyFileSync(path.join(here, 'local', 'LICENSE'), path.join(folder, 'licenses', 'nginx_argument-LICENSE'));
 for (const patch of CONFIG.patches) {
   // Run inside the package folder: the patch names files relative to it.
   execFileSync('git', ['apply', '--unsafe-paths', '--whitespace=error', path.join(here, ...patch.split('/'))], {cwd: folder, stdio: 'inherit'});
 }
 
 // Licenses of every source that went in; the manifest's license is what they say.
-const found = new Set(), provenance = [];
+const found = new Set(['MIT']), provenance = ['- nginx_argument: local/nginx-argument.cjs (MIT)\n', `- nginx structure patch SHA-256: ${sha256(fs.readFileSync(structurePatch))}\n`];
 for (const name of [...used].sort()) {
   const spec = CONFIG.sources[name];
   const directory = await source(name);

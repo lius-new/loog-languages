@@ -1,0 +1,129 @@
+--- a/grammar.js
++++ b/grammar.js
+@@ -18,7 +18,7 @@ module.exports = grammar({
+       seq("[", $.section_name, optional(seq('"', $.subsection_name, '"')), "]"),
+ 
+     // "Only alphanumeric characters, - and . are allowed in section names"
+-    section_name: ($) => /[\w\.]+/,
++    section_name: ($) => /[\w.-]+/,
+ 
+     _section_body: ($) =>
+       prec.right(sep1(NEWLINE, seq(optional($.variable), optional($.comment)))),
+@@ -31,8 +31,7 @@ module.exports = grammar({
+     // "All the other lines (and the remainder of the line after the section header) are
+     // recognized as setting variables, in the form name = value (or just name, which is
+     // a short-hand to say that the variable is the boolean "true")."
+-    variable: ($) =>
+-      seq(choice(seq($.name, "=", field("value", $._value)), $.name)),
++    variable: ($) => seq($.name, optional(seq("=", optional(field("value", $._value))))),
+ 
+     // "The variable names are case-insensitive, allow only alphanumeric characters and -,
+     // and must start with an alphabetic character."
+@@ -59,7 +58,12 @@ module.exports = grammar({
+     // to mean "scale the number by 1024", "by 1024x1024", etc."
+     integer: ($) => /\d+[kmgtpezyKMGTPEZY]?/,
+ 
+-    string: ($) => choice($._shell_command_string, repeat1($._string_fragment)),
++    string: ($) =>
++      choice(
++        $._shell_command_string,
++        seq($.refspec_prefix, repeat($._string_fragment)),
++        repeat1($._string_fragment)
++      ),
+ 
+     _shell_command_string: ($) =>
+       seq(
+@@ -67,7 +71,7 @@ module.exports = grammar({
+           // foo = !"..."
+           seq($.shell_command, $._quoted_string),
+           // foo = !...
+-          seq($.shell_command, $._unquoted_string),
++          seq($.shell_command, choice($._unquoted_string, $.variable_reference, $.format_field, $.format_escape)),
+           // foo = "!..."
+           seq('"', $.shell_command, $._quoted_string_content, '"')
+         ),
+@@ -78,19 +82,51 @@ module.exports = grammar({
+       choice(
+         $._quoted_string,
+         $._unquoted_string,
++        $.variable_reference,
++        $.format_field,
++        $.format_escape,
+         $.escape_sequence,
+         $._line_continuation
+       ),
+ 
+-    _quoted_string: ($) => seq('"', optional($._quoted_string_content), '"'),
++    _quoted_string: ($) =>
++      seq(
++        '"',
++        optional(choice(seq($.refspec_prefix, optional($._quoted_string_content)), $._quoted_string_content)),
++        '"'
++      ),
+ 
+     // The fallback class excludes newlines so that an unterminated quoted
+     // string cannot swallow the rest of the file. Multi-line quoted values
+     // are still supported via the explicit `_line_continuation` branch.
+     _quoted_string_content: ($) =>
+-      repeat1(choice(/[^\"\r\n]/, $.escape_sequence, $._line_continuation)),
++      repeat1(
++        choice(
++          /[^\"\r\n$%+:]/,
++          "$",
++          "%",
++          "+",
++          ":",
++          $.variable_reference,
++          $.format_field,
++          $.format_escape,
++          $.escape_sequence,
++          $._line_continuation
++        )
++      ),
++
++    _unquoted_string: ($) =>
++      choice(/[^\r\n;#" \t\f\v\\!$%+:][^\r\n;#"\\$%+:]*/, "!", "$", "%", "+", ":"),
++
++    // These nodes preserve potential substitutions inside config strings. Their
++    // meaning depends on the enclosing section/variable and is assigned by queries.
++    refspec_prefix: ($) => token(prec(1, /[+^]/)),
++
++    variable_reference: ($) => /\$(?:\{[A-Za-z_][A-Za-z0-9_]*\}|[A-Za-z_][A-Za-z0-9_]*|[0-9]+|[@*?])/,
++
++    format_field: ($) => /%(?:[aAcCgG][a-zA-Z]|[hHtTpPdDSeEsfbBN])/,
+ 
+-    _unquoted_string: ($) => choice(/[^\r\n;#" \t\f\v\\!][^\r\n;#"\\]*/, "!"),
++    format_escape: ($) => /%(?:C\([^\r\n;#"\\)]*\)|C(?:reset|red|green|blue|yellow|auto)|x[0-9a-fA-F]{2}|n|%)/,
+ 
+     shell_command: ($) => prec(2, "!"),
+ 
+--- a/test/corpus/main.txt
++++ b/test/corpus/main.txt
+@@ -62,7 +62,8 @@ subsection with variables
+       (string))
+     (variable
+       (name)
+-      (string))))
++      (string
++        (refspec_prefix)))))
+ 
+ ================================================================================
+ example from documentation with comments and multiple sections
+@@ -314,6 +315,7 @@ comment characters within strings
+       (string
+         (shell_command)
+         (escape_sequence)
++        (variable_reference)
+         (escape_sequence)))))
+ 
+ ================================================================================
+@@ -433,7 +435,9 @@ escaped quotes in an unquoted value
+     (variable
+       (name)
+       (string
++        (format_field)
+         (escape_sequence)
++        (format_field)
+         (escape_sequence))))
+   (section
+     (section_header

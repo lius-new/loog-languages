@@ -1,0 +1,129 @@
+diff --git a/grammar.js b/grammar.js
+--- a/grammar.js
++++ b/grammar.js
+@@ -13,7 +13,7 @@ module.exports = grammar({
+   rules: {
+     document: $ => seq(
+       repeat($._blank),  // Eat blank lines at top of file.
+-      optional(repeat(seq($.setting))),
++      optional(repeat(choice($.setting, $.continuation))),
+       repeat($.section),
+     ),
+ 
+@@ -24,24 +24,45 @@ module.exports = grammar({
+     section: $ => prec.left(seq(
+       $.section_name,
+       repeat(seq(
+-        $.setting,
++        choice($.setting, $.continuation),
+       )),
+     )),
+ 
+     section_name: $ => seq(
+       '[',
+-      alias(/[^\[\]]+/, $.text),
++      repeat1(choice(alias(/[^\[\]"\r\n]+/, $.text), $.section_subsection)),
+       ']',
+       /\r?\n/,
+     ),
+ 
+     setting: $ => seq(
+-      alias(/[^;#=\s\[]+( *[^;#=\s\[])*/, $.setting_name),
++      $.setting_name,
+       '=',
+-      optional(alias(/.+/, $.setting_value)),
++      optional($.setting_value),
+       /\r?\n/,
+     ),
+ 
++    section_subsection: () => token.immediate(/"(?:\\[^\r\n]|[^"\\\r\n])*"/),
++
++    // Keep value-only logical lines separate from the next key assignment.
++    // Different INI readers accept indented continuation lines or recover
++    // from an incomplete setting, so do not assign these lines a fake key.
++    continuation: $ => seq($.setting_name, /\r?\n/),
++
++    setting_name: $ => repeat1(choice(
++      $._name_text, $.value_interpolation, $.value_escape, $._literal_special,
++    )),
++    _name_text: () => /[^;#=\s\[$%\\]+( *[^;#=\s\[$%\\]+)*/,
++
++    setting_value: $ => repeat1(choice(
++      $._value_text, $.value_interpolation, $.value_escape, $.value_continuation, $._literal_special,
++    )),
++    _value_text: () => token.immediate(/[^\\$%\r\n]+/),
++    _literal_special: () => token(/[$%\\]/),
++    value_interpolation: () => token(/\$\{[A-Za-z_][A-Za-z0-9_.-]*\}|%\([A-Za-z_][A-Za-z0-9_.-]*\)s/),
++    value_escape: () => token(/\\(?:u[0-9a-fA-F]{4}|U[0-9a-fA-F]{8})/),
++    value_continuation: () => token.immediate(/\\\r?\n[ \t]+/),
++
+     comment: $ => seq(/[;#]/, alias(/[^\r\n]*/, $.text), /\r?\n/),
+ 
+     _blank: () => field('blank', /\r?\n/),
+diff --git a/test/corpus/main.txt b/test/corpus/main.txt
+--- a/test/corpus/main.txt
++++ b/test/corpus/main.txt
+@@ -15,6 +15,63 @@ foo = bar
+       (setting_name)
+       (setting_value))))
+ 
++================================================================================
++mixed subsection, value fragments and continuation recovery
++================================================================================
++
++[database "production"]
++url = postgres://user:secret@db.example.com:5432/app?sslmode=require
++folder = C:\Program Files\App\data
++value = %(home)s/logs
++unicode = caf\u00e9
++multi = first \
++        continued line
++retained = yes
++headers = Content-Type: application/json
++          X-Environment: %(environment)s
++quoted = "a value # a ; b"
++empty =
++
++--------------------------------------------------------------------------------
++
++(document
++  (section
++    (section_name
++      (text)
++      (section_subsection))
++    (setting
++      (setting_name)
++      (setting_value))
++    (setting
++      (setting_name)
++      (setting_value))
++    (setting
++      (setting_name)
++      (setting_value
++        (value_interpolation)))
++    (setting
++      (setting_name)
++      (setting_value
++        (value_escape)))
++    (setting
++      (setting_name)
++      (setting_value
++        (value_continuation)))
++    (setting
++      (setting_name)
++      (setting_value))
++    (setting
++      (setting_name)
++      (setting_value))
++    (continuation
++      (setting_name
++        (value_interpolation)))
++    (setting
++      (setting_name)
++      (setting_value))
++    (setting
++      (setting_name))))
++
+ ================================================================================
+ setting value may be null/empty #9
+ ================================================================================

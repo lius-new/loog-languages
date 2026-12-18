@@ -11,7 +11,7 @@
         "queries/rust/highlights.scm",
         "queries/rust/loog.scm"
       ],
-      "injections": "queries/rust/injections.scm"
+      "injections": "queries/rust/loog-injections.scm"
     }
   ]
 }

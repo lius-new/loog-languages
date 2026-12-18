@@ -2,4 +2,8 @@
 ; Punctuation and operator tokens that no query colours get a class here. This file comes
 ; first, so any capture of the same token in the upstream query or loog.scm wins.
 ["(" ")" "," "." ":" ";" "[" "]" "{" "}"] @punctuation
-["!" "*" "*/" "+" "-" "/*" "//" "<%" "<-" "<:" "=" "=>" "=>>" ">" ">:" "?=>" "|" "~"] @operator
+["!" "*" "+" "-" "<%" "<-" "<:" "=" "=>" "=>>" ">" ">:" "?=>" "|" "~"] @operator
+
+; Plain references have a variable role. Specialized upstream and Loog
+; captures listed later override it for declarations, names and members.
+(identifier) @variable

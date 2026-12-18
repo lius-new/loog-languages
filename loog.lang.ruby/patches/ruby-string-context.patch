@@ -1,0 +1,15 @@
+diff --git a/queries/ruby/highlights.scm b/queries/ruby/highlights.scm
+index dd1c913..e0e1f12 100644
+--- a/queries/ruby/highlights.scm
++++ b/queries/ruby/highlights.scm
+@@ -94,10 +94,8 @@
+ ; Literals
+ 
+ [
+-  (string)
+   (bare_string)
+   (subshell)
+-  (heredoc_body)
+   (heredoc_beginning)
+ ] @string
+ 

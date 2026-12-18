@@ -1,0 +1,21 @@
+diff --git a/queries/toml/highlights.scm b/queries/toml/highlights.scm
+--- a/queries/toml/highlights.scm
++++ b/queries/toml/highlights.scm
+@@ -1,17 +1,3 @@
+-; Properties
+-;-----------
+-
+-(bare_key) @type
+-
+-(quoted_key) @string
+-
+-(pair
+-  (bare_key)) @property
+-
+-(pair
+-  (dotted_key
+-    (bare_key) @property))
+-
+ ; Literals
+ ;---------
+ 

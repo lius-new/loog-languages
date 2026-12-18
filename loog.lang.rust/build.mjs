@@ -17,7 +17,8 @@ const CONFIG = {
     "CHANGELOG.md",
     "icon.svg",
     "queries/rust/loog-tokens.scm",
-    "queries/rust/loog.scm"
+    "queries/rust/loog.scm",
+    "queries/rust/loog-injections.scm"
   ],
   "sources": {
     "rust": {
@@ -33,14 +34,13 @@ const CONFIG = {
     "rust": {
       "source": "rust",
       "path": ".",
+      "captureMap": {
+        "attribute": "_attribute",
+        "escape": "string.escape"
+      },
       "highlights": [
         {
           "path": "queries/highlights.scm"
-        }
-      ],
-      "injections": [
-        {
-          "path": "queries/injections.scm"
         }
       ]
     }

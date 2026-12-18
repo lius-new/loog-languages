@@ -1,0 +1,18 @@
+--- a/grammar.js
++++ b/grammar.js
+@@ -87,6 +87,7 @@ module.exports = grammar({
+     [$.inferred_parameters, $.primary_expression],
+     [$.argument_list, $.record_pattern_body],
+     [$.yield_statement, $._reserved_identifier],
++    [$.instanceof_expression],
+   ],
+ 
+   word: $ => $.identifier,
+@@ -1276,6 +1277,7 @@ module.exports = grammar({
+           'record',
+           'with',
+           'sealed',
++          'when',
+         ),
+         $.identifier,
+       )),

@@ -1,0 +1,199 @@
+diff --git a/grammar.js b/grammar.js
+index f743300..0a1c20e 100644
+--- a/grammar.js
++++ b/grammar.js
+@@ -57,6 +57,8 @@ module.exports = grammar(C, {
+       $.protocol_forward_declaration,
+       $.module_import,
+       $.compatibility_alias_declaration,
++      $.foundation_enum_declaration,
++      $.foundation_nullability_declaration,
+       $.preproc_undef,
+       $.preproc_linemarker,
+     ),
+@@ -70,6 +72,8 @@ module.exports = grammar(C, {
+       $.protocol_forward_declaration,
+       $.module_import,
+       $.compatibility_alias_declaration,
++      $.foundation_enum_declaration,
++      $.foundation_nullability_declaration,
+       $.preproc_undef,
+       $.preproc_linemarker,
+     ),
+@@ -451,6 +455,25 @@ module.exports = grammar(C, {
+       optional($.attribute_specifier),
+     )),
+ 
++    // Foundation and CoreFoundation provide typed enum declarations as macros.
++    // Restrict the special grammar to their documented typedef shapes.
++    foundation_enum_declaration: $ => seq(
++      'typedef',
++      field('macro', choice('NS_ENUM', 'NS_OPTIONS', 'NS_CLOSED_ENUM', 'CF_ENUM', 'CF_OPTIONS')),
++      '(',
++      field('underlying_type', choice($._type_identifier, $.primitive_type, $.sized_type_specifier)),
++      ',',
++      field('name', $._type_identifier),
++      ')',
++      field('body', optional($.enumerator_list)),
++      ';',
++    ),
++
++    foundation_nullability_declaration: _ => choice(
++      'NS_ASSUME_NONNULL_BEGIN', 'NS_ASSUME_NONNULL_END',
++      'CF_ASSUME_NONNULL_BEGIN', 'CF_ASSUME_NONNULL_END',
++    ),
++
+     enum_specifier: $ => seq(
+       'enum',
+       optional($.attribute_specifier),
+@@ -868,7 +891,7 @@ module.exports = grammar(C, {
+     selector_expression: $ => prec.left(seq(
+       '@selector',
+       repeat1('('),
+-      choice($.identifier, $.method_identifier, prec(-1, /[^)]*/)),
++      choice($.identifier, $.method_identifier, token(prec(-1, /[^)\r\n]+/))),
+       repeat1(')'),
+     )),
+ 
+diff --git a/test/corpus/loog-foundation.txt b/test/corpus/loog-foundation.txt
+new file mode 100644
+--- /dev/null
++++ b/test/corpus/loog-foundation.txt
+@@ -0,0 +1,137 @@
++==============================
++Foundation typed enum and nullability declarations
++==============================
++#import <Foundation/Foundation.h>
++
++NS_ASSUME_NONNULL_BEGIN
++typedef NS_ENUM(NSInteger, Status) {
++    StatusReady,
++    StatusFailed = 3,
++};
++typedef NS_OPTIONS(NSUInteger, Flags) {
++    FlagsFast = 1 << 0,
++    FlagsSafe = 1 << 1
++};
++typedef NS_CLOSED_ENUM(NSInteger, ClosedStatus);
++typedef CF_ENUM(CFIndex, CFStatus) {
++    CFStatusGood
++};
++typedef CF_OPTIONS(CFIndex, CFFlags) {
++    CFFlagsNone = 0
++};
++@interface Example : NSObject
++- (Status)status;
++@end
++NS_ASSUME_NONNULL_END
++
++---
++
++(translation_unit
++  (preproc_include
++    (system_lib_string))
++  (foundation_nullability_declaration)
++  (foundation_enum_declaration
++    (type_identifier)
++    (type_identifier)
++    (enumerator_list
++      (enumerator
++        (identifier))
++      (enumerator
++        (identifier)
++        (number_literal))))
++  (foundation_enum_declaration
++    (type_identifier)
++    (type_identifier)
++    (enumerator_list
++      (enumerator
++        (identifier)
++        (binary_expression
++          (number_literal)
++          (number_literal)))
++      (enumerator
++        (identifier)
++        (binary_expression
++          (number_literal)
++          (number_literal)))))
++  (foundation_enum_declaration
++    (type_identifier)
++    (type_identifier))
++  (foundation_enum_declaration
++    (type_identifier)
++    (type_identifier)
++    (enumerator_list
++      (enumerator
++        (identifier))))
++  (foundation_enum_declaration
++    (type_identifier)
++    (type_identifier)
++    (enumerator_list
++      (enumerator
++        (identifier)
++        (number_literal))))
++  (class_interface
++    (identifier)
++    (identifier)
++    (method_declaration
++      (method_type
++        (type_name
++          (type_identifier)))
++      (identifier)))
++  (foundation_nullability_declaration))
++
++========================
++Selector expressions and ordinary C enum
++========================
++typedef enum CStatus {
++    CStatusReady,
++    CStatusFailed
++} CStatus;
++void selectors(id obj) {
++    [obj respondsToSelector:@selector(simple)];
++    [obj respondsToSelector:@selector(setValue:forKey:)];
++    [obj setValue:nil forKey:@"k"];
++}
++
++---
++
++(translation_unit
++  (type_definition
++    (enum_specifier
++      (type_identifier)
++      (enumerator_list
++        (enumerator
++          (identifier))
++        (enumerator
++          (identifier))))
++    (type_identifier))
++  (function_definition
++    (primitive_type)
++    (function_declarator
++      (identifier)
++      (parameter_list
++        (parameter_declaration
++          (typedefed_specifier)
++          (identifier))))
++    (compound_statement
++      (expression_statement
++        (message_expression
++          (identifier)
++          (identifier)
++          (selector_expression
++            (identifier))))
++      (expression_statement
++        (message_expression
++          (identifier)
++          (identifier)
++          (selector_expression
++            (method_identifier
++              (identifier)
++              (identifier)))))
++      (expression_statement
++        (message_expression
++          (identifier)
++          (identifier)
++          (identifier)
++          (identifier)
++          (string_literal
++            (string_content)))))))

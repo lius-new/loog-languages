@@ -5,11 +5,6 @@
 
 ["public" "weak" "max" "extensions"] @keyword
 
-((field_option
-  name: (option_name
-    (identifier) @keyword))
-  (#eq? @keyword "default"))
-
 ; Scalar types.
 [
   "double" "float" "int32" "int64" "uint32" "uint64" "sint32" "sint64"
@@ -20,7 +15,7 @@
 
 (enum_variant_name) @constant
 
-(rpc_name) @function
+(rpc_name) @function.method
 
 ; `shop.inventory.v1` and the qualifiers of `shop.common.v1.Money` are packages.
 (package
@@ -38,19 +33,19 @@
 
 ; `option deprecated = ...`, `[(validate.rules).string = ...]`, `(custom.file_option)`.
 (option_name
-  (identifier) @property)
+  (identifier) @attribute)
 
 (option_name
   (full_ident
-    (identifier) @property
-    .))
+    (identifier) @attribute))
 
 ["\"proto2\"" "\"proto3\""] @string
 
-; `[default = 0]` is the keyword, not an option name (restated after the rule above).
-((field_option
-  name: (option_name
-    (identifier) @keyword))
-  (#eq? @keyword "default"))
-
 (escape_sequence) @string.escape
+
+; Map fields are a built-in container type and angle brackets delimit its types.
+(map_field "map" @type.builtin ["<" ">"] @punctuation)
+(oneof (identifier) @property)
+; Extended message names use the same roles as other qualified types.
+(extend (full_ident (identifier) @module . (identifier)))
+(extend (full_ident (identifier) @type .))

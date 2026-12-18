@@ -33,6 +33,7 @@ const CONFIG = {
     "powershell": {
       "source": "powershell",
       "path": ".",
+      "sourcePatch": "patches/powershell-grammar.patch",
       "highlights": [
         {
           "path": "queries/highlights.scm"
@@ -40,8 +41,8 @@ const CONFIG = {
       ],
       "captureMap": {
         "delimiter": "punctuation.delimiter",
-        "array": "type",
-        "assignvalue": "string"
+        "array": "_array",
+        "assignvalue": "_assigned_pipeline"
       }
     }
   },
@@ -115,7 +116,27 @@ for (const file of CONFIG.files) {
 
 const used = new Set();
 async function compile(name, grammar, directory, output) {
-  run(['build', '--wasm', '--output', output, directory]);
+  // The pinned upstream archive stays pristine, and the local grammar patch
+  // is applied from scratch on every build before regenerating the parser.
+  const generated = path.join(work, 'generated', name);
+  fs.rmSync(generated, {recursive: true, force: true});
+  fs.mkdirSync(path.dirname(generated), {recursive: true});
+  fs.cpSync(directory, generated, {recursive: true});
+  execFileSync('git', ['-c', 'core.autocrlf=false', 'apply', '--whitespace=error',
+    path.join(here, grammar.sourcePatch)], {cwd: generated, stdio: 'inherit'});
+  const corpus = path.join(generated, 'test', 'corpus');
+  fs.mkdirSync(corpus, {recursive: true});
+  fs.cpSync(path.join(generated, 'corpus'), corpus, {recursive: true});
+  fs.copyFileSync(path.join(here, 'tests', 'powershell-boundaries.txt'), path.join(corpus, 'loog-boundaries.txt'));
+  // The historical upstream archive uses package.json grammar metadata. Give
+  // the current CLI its own configuration instead of the extension manifest.
+  fs.writeFileSync(path.join(generated, 'tree-sitter.json'), JSON.stringify({
+    grammars: [{name, camelcase: 'PowerShell', scope: 'source.powershell', path: '.', 'file-types': ['ps1', 'psm1', 'psd1']}],
+    metadata: {version: manifest.version, license: 'MIT'},
+    bindings: {},
+  }));
+  run(['generate', '--abi', '14'], {cwd: generated});
+  run(['build', '--wasm', '--output', output, generated]);
 }
 
 for (const [name, grammar] of Object.entries(CONFIG.grammars)) {
@@ -158,7 +179,7 @@ for (const name of [...used].sort()) {
 }
 const license = found.has('NOASSERTION') ? 'NOASSERTION' : [...found].sort().join(' AND ');
 if (license !== manifest.license) throw new Error(`the sources are licensed ${license}, the manifest says ${manifest.license}; update the manifest`);
-fs.writeFileSync(path.join(folder, 'PROVENANCE.md'), `# ${manifest.name}\n\nBuilt from pinned sources with the Tree-sitter CLI.\n\n${provenance.join('')}`);
+fs.writeFileSync(path.join(folder, 'PROVENANCE.md'), `# ${manifest.name}\n\nBuilt from pinned sources with the Tree-sitter CLI.\n\n${provenance.join('')}- Local grammar patch: patches/powershell-grammar.patch (generated at ABI 14).\n`);
 
 // A .loogext is a gzip tar whose one root folder is the extension id.
 const output = path.join(dist, `${manifest.id}-${manifest.version}-any.loogext`);

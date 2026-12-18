@@ -1,11 +1,19 @@
-; Supplements the upstream tree-sitter-gitignore highlights (queries/gitignore/highlights.scm),
-; which is listed first so these patterns win ties. Upstream draws a whole pattern as one
-; string. Here every complete path segment that is followed by a `/` (a directory) is a
-; type, backslash escapes are marked, and [a-z] classes are regular-expression strings.
-; The pattern text is a flat run of pattern_char nodes, so a segment is the run of
-; adjacent pattern_char nodes before a directory_separator.
-
-((pattern_char)+ @type . (directory_separator))
-
+; Literal path fragments are strings, while path anchors and separators are
+; punctuation. Wildcards and leading negation retain their operator role.
+(comment) @comment
+(pattern) @string
+(directory_separator) @punctuation
+(directory_separator_escaped) @string.escape
 (pattern_char_escaped) @string.escape
-(bracket_expr) @string.regex
+(negation) @operator
+[(wildcard_chars) (wildcard_chars_allow_slash) (wildcard_char_single)] @operator
+
+; Character classes have punctuation boundaries, literal characters, ranges
+; and negation. An escaped metacharacter remains a literal escape.
+(bracket_expr ["[" "]"] @punctuation)
+(bracket_range "-" @operator)
+(bracket_negation) @operator
+(bracket_char) @string
+(bracket_char_escaped) @string.escape
+(bracket_char_class ["[:" ":]"] @punctuation)
+(bracket_char_class ["alnum" "alpha" "blank" "cntrl" "digit" "graph" "lower" "print" "punct" "space" "upper" "xdigit"] @constant.builtin)

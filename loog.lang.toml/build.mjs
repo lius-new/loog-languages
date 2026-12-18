@@ -33,6 +33,7 @@ const CONFIG = {
     "toml": {
       "source": "toml",
       "path": ".",
+      "sourcePatch": "patches/toml-grammar.patch",
       "highlights": [
         {
           "path": "queries/highlights.scm"
@@ -43,7 +44,7 @@ const CONFIG = {
       }
     }
   },
-  "patches": []
+  "patches": ["patches/toml-query.patch"]
 };
 
 const here = import.meta.dirname;
@@ -113,7 +114,18 @@ for (const file of CONFIG.files) {
 
 const used = new Set();
 async function compile(name, grammar, directory, output) {
-  run(['build', '--wasm', '--output', output, directory]);
+  if (!grammar.sourcePatch) {
+    run(['build', '--wasm', '--output', output, directory]);
+    return;
+  }
+  const generated = path.join(work, 'generated', name);
+  fs.rmSync(generated, {recursive: true, force: true});
+  fs.mkdirSync(path.dirname(generated), {recursive: true});
+  fs.cpSync(directory, generated, {recursive: true});
+  execFileSync('git', ['apply', '--unsafe-paths', '--whitespace=error', path.join(here, grammar.sourcePatch)],
+    {cwd: generated, stdio: 'inherit'});
+  run(['generate', '--abi', '14'], {cwd: generated});
+  run(['build', '--wasm', '--output', output, generated]);
 }
 
 for (const [name, grammar] of Object.entries(CONFIG.grammars)) {
@@ -156,7 +168,7 @@ for (const name of [...used].sort()) {
 }
 const license = found.has('NOASSERTION') ? 'NOASSERTION' : [...found].sort().join(' AND ');
 if (license !== manifest.license) throw new Error(`the sources are licensed ${license}, the manifest says ${manifest.license}; update the manifest`);
-fs.writeFileSync(path.join(folder, 'PROVENANCE.md'), `# ${manifest.name}\n\nBuilt from pinned sources with the Tree-sitter CLI.\n\n${provenance.join('')}`);
+fs.writeFileSync(path.join(folder, 'PROVENANCE.md'), `# ${manifest.name}\n\nBuilt from pinned sources with the Tree-sitter CLI.\n\n${provenance.join('')}- Local grammar patch: patches/toml-grammar.patch (generated at ABI 14).\n`);
 
 // A .loogext is a gzip tar whose one root folder is the extension id.
 const output = path.join(dist, `${manifest.id}-${manifest.version}-any.loogext`);

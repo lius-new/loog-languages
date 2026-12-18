@@ -1,64 +1,46 @@
-; Loog supplement to the upstream highlights.scm, appended after it so these win ties.
-; Upstream leaves numbers as a generic constant, paints whole directives as types,
-; and gives field/argument names, enum values, operation names and null no role.
+; Refine Helix's GraphQL captures into schema, operation and selection roles.
 
 (int_value) @number
 (float_value) @number
 (null_value) @constant.builtin
+(description (string_value) @string)
+(escape_sequence) @string.escape
 
-; Built-in scalars.
-((named_type
-  (name) @type.builtin)
+; GraphQL has five built-in scalar types. Custom scalars and type references
+; retain the upstream type role.
+((named_type (name) @type.builtin)
   (#any-of? @type.builtin "ID" "String" "Int" "Float" "Boolean"))
 
-; Directives: `@key`, `@auth(...)`, and `directive @auth`.
-(directive
-  "@" @attribute
-  (name) @attribute)
+; Directive names are attributes; the punctuation and argument labels have
+; their own roles.
+(directive "@" @punctuation (name) @attribute)
+(directive_definition "@" @punctuation (name) @attribute)
 
-(directive_definition
-  "@" @attribute
-  (name) @attribute)
+; Selection fields, including those with arguments, are response properties.
+; Aliases and keys of input objects are also fields.
+(field (name) @property)
+(field (alias (name) @property))
+(field_definition (name) @property)
+(input_fields_definition (input_value_definition (name) @property))
+(object_field (name) @property)
 
-; Field definitions, arguments and input fields are properties; those with
-; arguments are functions.
-(field_definition
-  (name) @property)
+; Arguments are parameters, distinct from fields of input objects, and
+; variables retain their parameter role wherever the operation uses them.
+(arguments_definition (input_value_definition (name) @variable.parameter))
+(argument (name) @variable.parameter)
+(variable) @variable.parameter
 
-(field_definition
-  (name) @function
-  (arguments_definition))
+; Enumerated values differ from GraphQL-defined directive locations.
+(enum_value (name) @constant)
+(directive_location (executable_directive_location) @constant.builtin)
+(directive_location (type_system_directive_location) @constant.builtin)
 
-(input_value_definition
-  (name) @property)
+; Named operations are callable entry points; fragment definitions and spreads
+; represent reusable selection sets.
+(operation_definition (name) @function)
+(fragment_name (name) @function.macro)
 
-(argument
-  (name) @property)
-
-(object_field
-  (name) @property)
-
-(field
-  (alias
-    (name) @property))
-
-(field
-  (name) @function
-  (arguments))
-
-; Enum values and directive locations are constants.
-(enum_value
-  (name) @constant)
-
-(directive_location
-  (executable_directive_location) @constant)
-
-(directive_location
-  (type_system_directive_location) @constant)
-
-; Operation and fragment names.
-(operation_definition
-  (name) @function)
-
-(fragment_name
-  (name) @function)
+; These tokens modify a type, combine alternatives/interfaces or expand a
+; fragment. Commas are optional delimiters in GraphQL syntax.
+["!" "|" "&" "..."] @operator
+(comma) @punctuation

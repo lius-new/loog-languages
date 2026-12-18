@@ -60,6 +60,7 @@ const here = import.meta.dirname;
 const manifest = JSON.parse(fs.readFileSync(path.join(here, 'manifest.json'), 'utf8'));
 const work = path.join(here, '.work'), dist = path.join(here, 'dist');
 const cli = path.join(here, 'node_modules', 'tree-sitter-cli', 'cli.js');
+const grammarPatch = 'patches/haskell-string-gap.patch';
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const run = (args, options = {}) => execFileSync(process.execPath, [cli, ...args], {stdio: 'inherit', ...options});
 
@@ -123,7 +124,19 @@ for (const file of CONFIG.files) {
 
 const used = new Set();
 async function compile(name, grammar, directory, output) {
-  run(['build', '--wasm', '--output', output, directory]);
+  // The upstream archive stays verified and unmodified across repeated builds.
+  const patched = fs.mkdtempSync(path.join(work, `${name}-patched-`));
+  try {
+    fs.cpSync(directory, patched, {recursive: true});
+    const patchText = fs.readFileSync(path.join(here, grammarPatch), 'utf8').replace(/\r\n/g, '\n');
+    execFileSync('git', ['apply', '--unsafe-paths', '--whitespace=error', '-'], {
+      cwd: patched, input: patchText, stdio: ['pipe', 'inherit', 'inherit']
+    });
+    run(['generate', '--abi', '15'], {cwd: patched});
+    run(['build', '--wasm', '--output', output, patched]);
+  } finally {
+    fs.rmSync(patched, {recursive: true, force: true});
+  }
 }
 
 for (const [name, grammar] of Object.entries(CONFIG.grammars)) {
@@ -175,7 +188,7 @@ for (const name of [...used].sort()) {
 }
 const license = found.has('NOASSERTION') ? 'NOASSERTION' : [...found].sort().join(' AND ');
 if (license !== manifest.license) throw new Error(`the sources are licensed ${license}, the manifest says ${manifest.license}; update the manifest`);
-fs.writeFileSync(path.join(folder, 'PROVENANCE.md'), `# ${manifest.name}\n\nBuilt from pinned sources with the Tree-sitter CLI.\n\n${provenance.join('')}`);
+fs.writeFileSync(path.join(folder, 'PROVENANCE.md'), `# ${manifest.name}\n\nBuilt from pinned sources with the Tree-sitter CLI.\n\n${provenance.join('')}- Local source patch: ${grammarPatch} (CRLF string gaps).\n`);
 
 // A .loogext is a gzip tar whose one root folder is the extension id.
 const output = path.join(dist, `${manifest.id}-${manifest.version}-any.loogext`);

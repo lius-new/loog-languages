@@ -1,0 +1,80 @@
+diff --git a/grammar.js b/grammar.js
+--- a/grammar.js
++++ b/grammar.js
+@@ -50,7 +50,11 @@ module.exports = grammar({
+     attribute_unset: $ => seq(choice("-", "!"), $.attribute),
+     attribute_set_to: $ => seq($.attribute, "=", $.value),
+     
+-    quoted_pattern: $ => seq('"', $.pattern, '"'),
++    // A leading quote selects Git's C-style quoted pathname syntax. Its text
++    // may contain spaces and glob characters, and escapes must not end the quote.
++    quoted_pattern: $ => seq('"', repeat(choice($.quoted_pattern_text, $.quoted_pattern_escape)), '"'),
++    quoted_pattern_text: () => token.immediate(/[^"\\\r\n]+/),
++    quoted_pattern_escape: () => token.immediate(/\\(?:[0-7]{1,3}|[^\r\n])/),
+ 
+     // matches the behaviour here: https://github.com/git/git/blob/master/attr.c
+     attribute: $ => /[^ \t\r\n=!-][^ \t\r\n=]*/,
+diff --git a/test/corpus/attributes.txt b/test/corpus/attributes.txt
+--- a/test/corpus/attributes.txt
++++ b/test/corpus/attributes.txt
+@@ -9,10 +9,36 @@ quoted pattern
+ (document
+   (attributes_line
+     (quoted_pattern
+-      (pattern
+-        (pattern_char)
+-        (pattern_char)
+-        (pattern_char)))))
++      (quoted_pattern_text))))
++
++=============================
++quoted paths with spaces and escapes
++=============================
++
++"test data/report \"final\".txt" text eol=lf
++"\141 sample.txt" -diff
++
++---
++
++(document
++  (attributes_line
++    (quoted_pattern
++      (quoted_pattern_text)
++      (quoted_pattern_escape)
++      (quoted_pattern_text)
++      (quoted_pattern_escape)
++      (quoted_pattern_text))
++    (attribute_set
++      (attribute))
++    (attribute_set_to
++      (attribute)
++      (value)))
++  (attributes_line
++    (quoted_pattern
++      (quoted_pattern_escape)
++      (quoted_pattern_text))
++    (attribute_unset
++      (attribute))))
+     
+ ===
+ set
+diff --git a/tree-sitter.json b/tree-sitter.json
+new file mode 100644
+--- /dev/null
++++ b/tree-sitter.json
+@@ -0,0 +1,15 @@
++{
++  "grammars": [
++    {
++      "name": "gitattributes",
++      "scope": "source.gitattributes",
++      "path": ".",
++      "file-types": [".gitattributes"]
++    }
++  ],
++  "metadata": {
++    "version": "0.1.0",
++    "license": "MIT",
++    "description": "Gitattributes grammar for tree-sitter"
++  }
++}

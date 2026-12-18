@@ -32,6 +32,7 @@ const CONFIG = {
     "xml": {
       "source": "xml",
       "path": ".",
+      "sourcePatch": "patches/xml-grammar.patch",
       "highlights": [
         {
           "path": "queries/highlights.scm"
@@ -109,7 +110,21 @@ for (const file of CONFIG.files) {
 
 const used = new Set();
 async function compile(name, grammar, directory, output) {
-  run(['build', '--wasm', '--output', output, directory]);
+  if (!grammar.sourcePatch) {
+    run(['build', '--wasm', '--output', output, directory]);
+    return;
+  }
+  const generated = path.join(work, 'generated', name);
+  fs.rmSync(generated, {recursive: true, force: true});
+  fs.mkdirSync(path.dirname(generated), {recursive: true});
+  fs.cpSync(directory, generated, {recursive: true});
+  execFileSync('git', ['apply', '--unsafe-paths', '--whitespace=error', path.join(here, grammar.sourcePatch)],
+    {cwd: generated, stdio: 'inherit'});
+  fs.writeFileSync(path.join(generated, 'tree-sitter.json'), JSON.stringify({"grammars":[{"name":"xml","scope":"text.xml.basic","file-types":["xml","svg","xsd","xsl","xslt"]}],"metadata":{"version":"0.17.3","license":"MIT","description":"XML grammar"},"bindings":{"c":true}}, null, 2));
+  fs.mkdirSync(path.join(generated, 'test'), {recursive: true});
+  fs.cpSync(path.join(generated, 'corpus'), path.join(generated, 'test/corpus'), {recursive: true});
+  run(['generate', '--abi', '14'], {cwd: generated});
+  run(['build', '--wasm', '--output', output, generated]);
 }
 
 for (const [name, grammar] of Object.entries(CONFIG.grammars)) {
@@ -152,7 +167,7 @@ for (const name of [...used].sort()) {
 }
 const license = found.has('NOASSERTION') ? 'NOASSERTION' : [...found].sort().join(' AND ');
 if (license !== manifest.license) throw new Error(`the sources are licensed ${license}, the manifest says ${manifest.license}; update the manifest`);
-fs.writeFileSync(path.join(folder, 'PROVENANCE.md'), `# ${manifest.name}\n\nBuilt from pinned sources with the Tree-sitter CLI.\n\n${provenance.join('')}`);
+fs.writeFileSync(path.join(folder, 'PROVENANCE.md'), `# ${manifest.name}\n\nBuilt from pinned sources with the Tree-sitter CLI.\n\n${provenance.join('')}- Local grammar and scanner patch: patches/xml-grammar.patch (generated at ABI 14).\n`);
 
 // A .loogext is a gzip tar whose one root folder is the extension id.
 const output = path.join(dist, `${manifest.id}-${manifest.version}-any.loogext`);

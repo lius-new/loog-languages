@@ -6,7 +6,8 @@
       "file-types": [
         "rst"
       ],
-      "highlights": ["queries/rst/highlights.scm", "queries/rst/loog.scm"]
+      "highlights": ["queries/rst/highlights.scm", "queries/rst/loog.scm"],
+      "injections": "queries/rst/loog-injections.scm"
     }
   ]
 }

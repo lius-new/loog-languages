@@ -10,7 +10,7 @@
         "queries/svelte/highlights.scm",
         "queries/svelte/loog.scm"
       ],
-      "injections": "queries/svelte/injections.scm"
+      "injections": "queries/svelte/loog-injections.scm"
     }
   ]
 }

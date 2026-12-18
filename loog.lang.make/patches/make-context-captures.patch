@@ -1,0 +1,12 @@
+diff --git a/queries/make/highlights.scm b/queries/make/highlights.scm
+index c6ac797..8e35757 100644
+--- a/queries/make/highlights.scm
++++ b/queries/make/highlights.scm
+@@ -42,7 +42,6 @@
+ [
+  (text)
+  (string)
+- (raw_text)
+ ] @string
+ 
+ (variable_assignment (word) @string)

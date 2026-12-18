@@ -1,0 +1,2 @@
+# Upstream-source patches require the original LF context on every platform.
+*.patch text eol=lf

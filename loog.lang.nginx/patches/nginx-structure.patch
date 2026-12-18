@@ -1,0 +1,63 @@
+--- a/grammar.js
++++ b/grammar.js
+@@ -20,7 +20,7 @@ module.exports = grammar({
+ 				choice($.directive, $.block, $.if, $.map, $.attribute, $.location),
+ 			),
+ 
+-		random_value: (_) => token(prec(-1, /[^;\s]*/)), // https://github.com/tree-sitter/tree-sitter/issues/1655
++		random_value: (_) => token(prec(-1, /(?:\$\{[A-Za-z_][A-Za-z0-9_]*\}|\\[^\r\n]|[^;\s{}])+/)), // https://github.com/tree-sitter/tree-sitter/issues/1655
+ 
+ 		_attribute_value: ($) =>
+ 			choice(
+@@ -33,6 +33,7 @@ module.exports = grammar({
+ 				$.size,
+ 				$.time,
+ 				$.numeric_literal,
++				$.address,
+ 				alias($.random_value, $.value),
+ 			),
+ 		attribute: ($) =>
+@@ -40,16 +41,20 @@ module.exports = grammar({
+ 				alias(choice($._word, "''"), $.keyword),
+ 				choice(
+ 					$.block,
++					terminator,
+ 					seq(
+ 						$._attribute_value,
+ 						repeat(seq(/\s/, $._attribute_value)),
+-						terminator,
++						choice(terminator, seq(optional(/\s/), $.block)),
+ 					),
+ 				),
+ 				optional($._newline),
+ 			),
+ 
+-		condition: (_) => token(seq("(", repeat(/[^)]|(\\\))/), ")")),
++		condition: ($) => seq("(", repeat(choice($._condition_group, $._condition_text, $._condition_escape)), ")"),
++        _condition_group: ($) => seq("(", repeat(choice($._condition_group, $._condition_text, $._condition_escape)), ")"),
++        _condition_text: (_) => token.immediate(/[^()\\]+/),
++        _condition_escape: (_) => token.immediate(/\\[^\r\n]/),
+ 		if: ($) => seq("if", field("condition", $.condition), $.block),
+ 
+ 		location_route: (_) => token(prec(-1, /[^{]+/)),
+@@ -128,6 +133,7 @@ module.exports = grammar({
+ 		quoted_string_literal: (_) =>
+ 			prec.right(token(seq("'", repeat(/[^']|(\\\')/), "'"))),
+ 		string_literal: (_) => token(seq('"', repeat(/[^"]|(\\\")/), '"')),
++        address: (_) => token(prec(2, /(?:\d{1,3}\.){3}\d{1,3}(?::\d+|\/\d+)?|\[[0-9A-Fa-f:]+\](?::\d+)?/)),
+ 		numeric_literal: (_) =>
+ 			token(
+ 				seq(
+@@ -139,7 +145,11 @@ module.exports = grammar({
+ 				),
+ 			),
+ 
+-		map: ($) => seq("map", repeat1(choice($.var, $._word)), $.block),
++		map: ($) => seq("map", repeat1(choice($.var, $._word)), alias($.map_block, $.block)),
++        map_block: ($) => seq("{", optional($._newline), repeat(choice($.attribute, $.map_entry)), "}"),
++        map_entry: ($) => seq(choice($.quoted_string_literal, $.string_literal, $.map_regex), $._attribute_value,
++          repeat(seq(/\s/, $._attribute_value)), terminator, optional($._newline)),
++        map_regex: ($) => seq(choice("~", "~*"), alias(token.immediate(/[^;\s{}]+/), $.regex_pattern)),
+ 
+ 		_boolean_directive: ($) =>
+ 			seq(

@@ -1,52 +1,45 @@
 [
   (code_span)
   (link_title)
+  (emphasis)
 ] @string
+
+(strong_emphasis) @keyword
+(strikethrough) @comment
 
 [
   (emphasis_delimiter)
   (code_span_delimiter)
+  (latex_span_delimiter)
 ] @punctuation
 
-(emphasis) @constant
-
-(strong_emphasis) @type
+(link_destination) @string
 
 [
-  (link_destination)
-  (uri_autolink)
-] @string
-
-[
-  (link_label)
   (link_text)
   (image_description)
-] @function
+] @property
+(link_label) @constant
 
 [
   (backslash_escape)
   (hard_line_break)
-] @escape
+  (entity_reference)
+  (numeric_character_reference)
+] @string.escape
 
-(image
-  [
-    "!"
-    "["
-    "]"
-    "("
-    ")"
-  ] @punctuation)
+(image ["!" "[" "]" "(" ")"] @punctuation)
+(inline_link ["[" "]" "(" ")"] @punctuation)
+(shortcut_link ["[" "]"] @punctuation)
+(full_reference_link ["[" "]"] @punctuation)
+(collapsed_reference_link ["[" "]"] @punctuation)
+(link_label ["[" "]"] @punctuation)
 
-(inline_link
-  [
-    "["
-    "]"
-    "("
-    ")"
-  ] @punctuation)
+; A footnote reference is represented by a shortcut link whose label starts
+; with a caret. Ordinary shortcut links retain the link text role.
+((shortcut_link (link_text) @constant)
+  (#match? @constant "^\\^"))
+(shortcut_link (link_text "^" @punctuation))
 
-(shortcut_link
-  [
-    "["
-    "]"
-  ] @punctuation)
+((html_tag) @comment
+  (#match? @comment "^<!--"))

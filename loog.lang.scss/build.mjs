@@ -33,6 +33,8 @@ const CONFIG = {
     "scss": {
       "source": "scss",
       "path": ".",
+      "parserPatch": "patches/scss-modern-parser.patch",
+      "parserAbi": 14,
       "highlights": [
         {
           "path": "queries/highlights.scm"
@@ -112,6 +114,17 @@ for (const file of CONFIG.files) {
 
 const used = new Set();
 async function compile(name, grammar, directory, output) {
+  if (grammar.parserPatch) {
+    // Regenerate a private copy of the pinned source; keep the checked cache intact.
+    const regenerated = path.join(work, 'regenerated', name);
+    fs.rmSync(regenerated, {recursive: true, force: true});
+    fs.mkdirSync(path.dirname(regenerated), {recursive: true});
+    fs.cpSync(directory, regenerated, {recursive: true});
+    execFileSync('git', ['apply', '--unsafe-paths', '--whitespace=error', path.join(here, ...grammar.parserPatch.split('/'))],
+      {cwd: regenerated, stdio: 'inherit'});
+    run(['generate', '--abi', String(grammar.parserAbi)], {cwd: regenerated});
+    directory = regenerated;
+  }
   run(['build', '--wasm', '--output', output, directory]);
 }
 
@@ -155,6 +168,9 @@ for (const name of [...used].sort()) {
 }
 const license = found.has('NOASSERTION') ? 'NOASSERTION' : [...found].sort().join(' AND ');
 if (license !== manifest.license) throw new Error(`the sources are licensed ${license}, the manifest says ${manifest.license}; update the manifest`);
+for (const [name, grammar] of Object.entries(CONFIG.grammars)) {
+  if (grammar.parserPatch) provenance.push('- ' + name + ' parser: regenerated with ' + grammar.parserPatch + ' (ABI ' + grammar.parserAbi + ')\n');
+}
 fs.writeFileSync(path.join(folder, 'PROVENANCE.md'), `# ${manifest.name}\n\nBuilt from pinned sources with the Tree-sitter CLI.\n\n${provenance.join('')}`);
 
 // A .loogext is a gzip tar whose one root folder is the extension id.

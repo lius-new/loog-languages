@@ -2,4 +2,8 @@
 ; Punctuation and operator tokens that no query colours get a class here. This file comes
 ; first, so any capture of the same token in the upstream query or loog.scm wins.
 ["(" ")" "," "." "..." ":" "::" ";" "[" "]" "{" "}"] @punctuation
-["!" "!=" "%" "%=" "&" "&&" "&=" "*" "*/" "*=" "+" "+=" "-" "-=" "->" "/" "/*" "//" "/=" "<" "<<" "<<=" "<=" "=" "==" "=>" ">" ">=" ">>" ">>=" "?" "^" "^=" "|" "|=" "||"] @operator
+["!" "!=" "%" "%=" "&" "&&" "&=" "*" "*=" "+" "+=" "-" "-=" "->" "/" "/=" "<" "<<" "<<=" "<=" "=" "==" "=>" ">" ">=" ">>" ">>=" "?" "^" "^=" "|" "|=" "||"] @operator
+
+; Unqualified value names default to the ordinary variable role.
+(identifier) @variable
+(metavariable) @variable

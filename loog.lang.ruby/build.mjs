@@ -40,7 +40,7 @@ const CONFIG = {
       ]
     }
   },
-  "patches": []
+  "patches": ["patches/ruby-string-context.patch"]
 };
 
 const here = import.meta.dirname;

@@ -1,0 +1,796 @@
+diff --git a/grammar.js b/grammar.js
+index ea18c7d..3daade2 100644
+--- a/grammar.js
++++ b/grammar.js
+@@ -5,7 +5,7 @@ module.exports = grammar({
+ 
+   externals: ($) => [$._descendant_operator],
+ 
+-  conflicts: ($) => [[$._selector, $.declaration]],
++  conflicts: ($) => [[$._selector, $.declaration, $.nested_declaration]],
+ 
+   inline: ($) => [$._top_level_item, $._block_item],
+ 
+@@ -15,6 +15,7 @@ module.exports = grammar({
+     _top_level_item: ($) =>
+       choice(
+         $.declaration,
++        $.nested_declaration,
+         $.rule_set,
+         $.import_statement,
+         $.media_statement,
+@@ -64,7 +65,7 @@ module.exports = grammar({
+ 
+     keyframe_block_list: ($) => seq("{", repeat($.keyframe_block), "}"),
+ 
+-    keyframe_block: ($) => seq(choice($.from, $.to, $.integer_value), $.block),
++    keyframe_block: ($) => seq(sep1(",", choice($.from, $.to, $.integer_value, $.float_value)), $.block),
+ 
+     from: ($) => "from",
+     to: ($) => "to",
+@@ -73,9 +74,22 @@ module.exports = grammar({
+ 
+     at_rule: ($) => seq($.at_keyword, sep(",", $._query), choice(";", $.block)),
+ 
+-    use_statement: ($) => seq("@use", $._value, ";"),
++    use_statement: ($) => seq(
++      "@use", $._value,
++      optional(seq("as", choice("*", alias($.identifier, $.module_name)))),
++      optional(seq("with", $.configuration)),
++      ";"
++    ),
+ 
+-    forward_statement: ($) => seq("@forward", $._value, ";"),
++    forward_statement: ($) => seq(
++      "@forward", $._value,
++      optional(seq("as", $.identifier, "*")),
++      optional(seq(choice("hide", "show"), sep1(",", choice($.identifier, alias($.variable_identifier, $.variable_name))))),
++      optional(seq("with", $.configuration)),
++      ";"
++    ),
++
++    configuration: ($) => seq("(", sep1(",", $.named_argument), optional(","), ")"),
+ 
+     apply_statement: ($) => seq("@apply", repeat($._value), ";"),
+ 
+@@ -93,6 +107,7 @@ module.exports = grammar({
+     include_statement: ($) =>
+       seq(
+         "@include",
++        optional(seq(alias($.identifier, $.module_name), token.immediate("."))),
+         $.identifier,
+         optional(alias($.include_arguments, $.arguments)),
+         choice($.block, ";")
+@@ -113,7 +128,8 @@ module.exports = grammar({
+ 
+     placeholder: ($) => seq("%", alias($.identifier, $.name), $.block),
+ 
+-    extend_statement: ($) => seq("@extend", choice($._value, $.class_selector), ";"),
++    extend_statement: ($) => seq("@extend", choice($._value, $.class_selector, $.placeholder_selector), optional("!optional"), ";"),
++    placeholder_selector: ($) => seq("%", alias($.identifier, $.name)),
+ 
+     if_statement: ($) => seq($.if_clause, repeat($.else_if_clause), optional($.else_clause)),
+ 
+@@ -171,6 +187,7 @@ module.exports = grammar({
+     _block_item: ($) =>
+       choice(
+         $.declaration,
++        $.nested_declaration,
+         $.rule_set,
+         $.import_statement,
+         $.media_statement,
+@@ -242,7 +259,7 @@ module.exports = grammar({
+         "]"
+       ),
+ 
+-    child_selector: ($) => prec.left(seq($._selector, ">", $._selector)),
++    child_selector: ($) => prec.left(seq(optional($._selector), ">", $._selector)),
+ 
+     descendant_selector: ($) => prec.left(seq($._selector, $._descendant_operator, $._selector)),
+ 
+@@ -261,7 +278,7 @@ module.exports = grammar({
+         ":",
+         $._value,
+         repeat(seq(optional(","), $._value)),
+-        optional($.important),
++        repeat(choice($.important, $.default_modifier, $.global_modifier)),
+         ";"
+       ),
+ 
+@@ -273,11 +290,14 @@ module.exports = grammar({
+           ":",
+           $._value,
+           repeat(seq(optional(","), $._value)),
+-          optional($.important)
++          repeat(choice($.important, $.default_modifier, $.global_modifier))
+         )
+       ),
+ 
++    nested_declaration: ($) => seq(alias($.identifier, $.property_name), ":", $.block, optional(";")),
+     important: ($) => "!important",
++    default_modifier: ($) => "!default",
++    global_modifier: ($) => "!global",
+ 
+     // Media queries
+ 
+@@ -316,17 +336,52 @@ module.exports = grammar({
+           $.float_value,
+           $.string_value,
+           $.binary_expression,
++          $.unary_expression,
+           $.parenthesized_value,
++          $.map_value,
++          $.nesting_selector,
++          $.qualified_variable,
+           $.call_expression
+         )
+       ),
+ 
+     parenthesized_value: ($) => seq("(", $._value, ")"),
++    map_value: ($) => seq("(", sep1(",", $.map_entry), optional(","), ")"),
++
++    map_entry: ($) => seq(
++      field("key", choice(alias($.identifier, $.map_key), $.string_value, $.integer_value, $.float_value, alias($.variable_identifier, $.variable_value))),
++      ":",
++      field("value", repeat1($._value))
++    ),
++
++    qualified_variable: ($) => seq(
++      alias($.identifier, $.module_name),
++      token.immediate("."),
++      alias($.variable_identifier, $.variable_value)
++    ),
+ 
+     color_value: ($) => seq("#", token.immediate(/[0-9a-fA-F]{3,8}/)),
+ 
+-    string_value: ($) =>
+-      token(choice(seq("'", /([^'\n]|\\(.|\n))*/, "'"), seq('"', /([^"\n]|\\(.|\n))*/, '"'))),
++    string_value: ($) => choice(
++      seq(
++        "'",
++        repeat(choice(
++          $.interpolation,
++          token.immediate(prec(1, /([^'\\#\r\n]|\\(?:\r?\n|[^\r\n]))+/)),
++          token.immediate("#")
++        )),
++        token.immediate("'")
++      ),
++      seq(
++        '"',
++        repeat(choice(
++          $.interpolation,
++          token.immediate(prec(1, /([^"\\#\r\n]|\\(?:\r?\n|[^\r\n]))+/)),
++          token.immediate("#")
++        )),
++        token.immediate('"')
++      )
++    ),
+ 
+     integer_value: ($) => seq(token(seq(optional(choice("+", "-")), /\d+/)), optional($.unit)),
+ 
+@@ -348,19 +403,58 @@ module.exports = grammar({
+ 
+     unit: ($) => token.immediate(/[a-zA-Z%]+/),
+ 
+-    call_expression: ($) => seq(alias($.identifier, $.function_name), $.arguments),
++    call_expression: ($) => choice(
++      prec(1, seq(alias($._url_identifier, $.function_name), alias($.url_arguments, $.arguments))),
++      seq(optional(seq(alias($.identifier, $.module_name), token.immediate("."))), alias($.identifier, $.function_name), $.arguments)
++    ),
++
++    // Unquoted CSS URLs are lexical values: commas, colons, slashes and
++    // fragments are part of the URI, while Sass interpolation stays visible.
++    url_arguments: ($) => seq(token.immediate("("), optional(choice(
++      $.string_value, alias($.url_value, $.plain_value), repeat1($._value)
++    )), ")"),
++    url_value: ($) => prec(-1, seq(
++      choice($._url_raw, $.interpolation),
++      repeat(choice($._url_raw, $.interpolation))
++    )),
++    _url_raw: (_) => token(prec(2, /([^\\'"\s$#{}()]|\\[^\r\n]|#[^{}\s()])+/)),
+ 
+     binary_expression: ($) =>
+       prec.left(
+-        seq($._value, choice("+", "-", "*", "/", "==", "<", ">", "!=", "<=", ">="), $._value)
++        1, seq($._value, choice("+", "-", "*", "/", "==", "<", ">", "!=", "<=", ">=", "and", "or"), $._value)
+       ),
+ 
+-    arguments: ($) => seq(token.immediate("("), sep(choice(",", ";"), repeat1($._value)), ")"),
++    unary_expression: ($) => prec.right(2, choice(seq("not", $._value), seq(choice("+", "-"), alias($._interpolation_immediate, $.interpolation)))),
++    arguments: ($) => seq(token.immediate("("), sep(choice(",", ";"), choice($.named_argument, repeat1($._value))), ")"),
++    named_argument: ($) => seq(alias($.variable_identifier, $.argument_name), ":", repeat1($._value), optional($.default_modifier)),
+ 
+-    identifier: ($) =>
+-      /((#\{[a-zA-Z0-9-_,&\$\.\(\) ]*\})|(--|-?[a-zA-Z_]))([a-zA-Z0-9-_]|(#\{[a-zA-Z0-9-_,&\$\.\(\) ]*\}))*/,
++    // Interpolation participates in identifiers (selector and property names)
++    // as well as values. Adjacent suffixes use immediate tokens so a separate
++    // descendant selector or space-separated value is not swallowed.
++    identifier: ($) => choice($._identifier_text, $.interpolated_identifier),
+ 
+-    variable_identifier: ($) => /([a-zA-Z_]+\.)?\$[a-zA-Z-_][a-zA-Z0-9-_]*/,
++    _identifier_text: ($) => choice($._url_identifier, /(--|-?[a-zA-Z_])[a-zA-Z0-9-_]*/),
++
++    _url_identifier: (_) => choice("url", "URL", "Url", "uRL", "UrL", "uRl", "URl", "urL"),
++
++    interpolated_identifier: ($) => choice(
++      seq(
++        alias($._identifier_text, $.identifier_fragment),
++        repeat1(seq(alias($._interpolation_immediate, $.interpolation), optional($.identifier_fragment)))
++      ),
++      seq(
++        $.interpolation,
++        optional($.identifier_fragment),
++        repeat(seq(alias($._interpolation_immediate, $.interpolation), optional($.identifier_fragment)))
++      )
++    ),
++
++    identifier_fragment: (_) => token.immediate(/[a-zA-Z0-9-_]+/),
++
++    interpolation: ($) => seq("#{", repeat1($._value), "}"),
++    _interpolation_immediate: ($) => seq(token.immediate("#{"), repeat1($._value), "}"),
++
++    variable_identifier: ($) => /\$[a-zA-Z-_][a-zA-Z0-9-_]*/,
+ 
+     at_keyword: ($) => /@[a-zA-Z-_]+/,
+ 
+@@ -368,20 +462,26 @@ module.exports = grammar({
+ 
+     single_line_comment: ($) => token(seq("//", /.*/)),
+ 
+-    plain_value: ($) =>
++    plain_value: ($) => choice(
++      token(/[a-zA-Z][a-zA-Z0-9+.-]*:\/\/[^\s,;!{}()\[\]]+/),
++      $._plain_value_part,
++      seq($._plain_value_part, repeat1(seq(token.immediate("."), token.immediate(/[a-zA-Z0-9_-]+/))))
++    ),
++
++    _plain_value_part: ($) =>
+       token(
+         seq(
+           repeat(
+             choice(
+               /[-_]/,
+-              /\/[^\*\s,;!{}()\[\]]/ // Slash not followed by a '*' (which would be a comment)
++              /\/[^\*\s,;!{}()\[\]:.$#]/
+             )
+           ),
+           /[a-zA-Z]/,
+           repeat(
+             choice(
+-              /[^/\s,;!{}()\[\]]/, // Not a slash, not a delimiter character
+-              /\/[^\*\s,;!{}()\[\]]/ // Slash not followed by a '*' (which would be a comment)
++              /[^/\s,;!{}()\[\]:.$#]/,
++              /\/[^\*\s,;!{}()\[\]:.$#]/
+             )
+           )
+         )
+diff --git a/corpus/declarations.txt b/corpus/declarations.txt
+index 2430fe4..b626371 100644
+--- a/corpus/declarations.txt
++++ b/corpus/declarations.txt
+@@ -317,8 +317,18 @@ Mixins with interpolations and content
+ (stylesheet
+   (mixin_statement
+     (name)
+-    (parameters (parameter (variable_name)))
+-    (block (media_statement (keyword_query) (block (at_rule (at_keyword)))))))
++    (parameters
++      (parameter
++        (variable_name)))
++    (block
++      (media_statement
++        (keyword_query
++          (interpolated_identifier
++            (interpolation
++              (variable_value))))
++        (block
++          (at_rule
++            (at_keyword)))))))
+ 
+ =================================
+ Mixins with at-root
+@@ -335,9 +345,23 @@ Mixins with at-root
+ (stylesheet
+   (mixin_statement
+     (name)
+-    (parameters (parameter (variable_name)))
++    (parameters
++      (parameter
++        (variable_name)))
+     (block
+-      (at_root_statement (plain_value) (block (at_rule (at_keyword)))))))
++      (at_root_statement
++        (plain_value
++          (interpolated_identifier
++            (interpolation
++              (call_expression
++                (module_name)
++                (function_name)
++                (arguments
++                  (nesting_selector)
++                  (variable_value))))))
++        (block
++          (at_rule
++            (at_keyword)))))))
+ 
+ =================================
+ Placeholders
+diff --git a/corpus/statements.txt b/corpus/statements.txt
+index 414504f..e29f404 100644
+--- a/corpus/statements.txt
++++ b/corpus/statements.txt
+@@ -191,12 +191,21 @@ Use statements
+ ---
+ 
+ (stylesheet
+-  (use_statement (string_value))
++  (use_statement
++    (string_value))
+   (rule_set
+-    (selectors (class_selector (class_name)))
++    (selectors
++      (class_selector
++        (class_name)))
+     (block
+-      (declaration (property_name) (variable_value))
+-      (declaration (property_name) (plain_value)))))
++      (declaration
++        (property_name)
++        (qualified_variable
++          (module_name)
++          (variable_value)))
++      (declaration
++        (property_name)
++        (plain_value)))))
+ 
+ ==============================
+ Forward statements
+@@ -296,10 +305,23 @@ Interpolation
+ 
+ (stylesheet
+   (rule_set
+-    (selectors (class_selector (class_name)))
++    (selectors
++      (class_selector
++        (class_name
++          (interpolated_identifier
++            (identifier_fragment)
++            (interpolation
++              (variable_value))))))
+     (block
+-      (declaration (property_name) (plain_value))
+-      (declaration (property_name) (integer_value)))))
++      (declaration
++        (property_name)
++        (plain_value))
++      (declaration
++        (property_name
++          (interpolated_identifier
++            (interpolation
++              (variable_value))))
++        (integer_value)))))
+ 
+ =================================
+ If statements
+@@ -413,8 +435,17 @@ Each statements
+     (variable_value)
+     (block
+       (rule_set
+-        (selectors (class_selector (class_name)))
+-        (block (declaration (property_name) (variable_value)))))))
++        (selectors
++          (class_selector
++            (class_name
++              (interpolated_identifier
++                (identifier_fragment)
++                (interpolation
++                  (variable_value))))))
++        (block
++          (declaration
++            (property_name)
++            (variable_value)))))))
+ 
+ =================================
+ For statements
+diff --git a/tree-sitter.json b/tree-sitter.json
+new file mode 100644
+--- /dev/null
++++ b/tree-sitter.json
+@@ -0,0 +1,16 @@
++{
++  "grammars": [
++    {
++      "name": "scss",
++      "scope": "source.scss",
++      "path": ".",
++      "file-types": [
++        "scss"
++      ]
++    }
++  ],
++  "metadata": {
++    "version": "0.0.1",
++    "license": "MIT"
++  }
++}
+diff --git a/corpus/loog-modern.txt b/corpus/loog-modern.txt
+new file mode 100644
+--- /dev/null
++++ b/corpus/loog-modern.txt
+@@ -0,0 +1,376 @@
++==============================
++Modules, nested maps and named values
++==============================
++
++@use "sass:math";
++@use "theme" as cfg with ($radius: 4px, $enabled: true);
++@forward "theme" as theme-* hide internal, $secret;
++$palette: (light: (primary: #abcd, pad: 2px 4px), dark: #222) !default;
++$width: cfg.$radius !global;
++@function space($n, $mode: min) {
++  @return math.div($n, 2);
++}
++@mixin themed($size, $mode: light) {
++  padding: space($size, $mode: dark);
++  @media (min-width: #{$size}px) {
++    @content;
++  }
++}
++
++---
++
++(stylesheet
++  (use_statement
++    (string_value))
++  (use_statement
++    (string_value)
++    (module_name)
++    (configuration
++      (named_argument
++        (argument_name)
++        (integer_value
++          (unit)))
++      (named_argument
++        (argument_name)
++        (plain_value))))
++  (forward_statement
++    (string_value)
++    (identifier)
++    (identifier)
++    (variable_name))
++  (declaration
++    (variable_name)
++    (map_value
++      (map_entry
++        (map_key)
++        (map_value
++          (map_entry
++            (map_key)
++            (color_value))
++          (map_entry
++            (map_key)
++            (integer_value
++              (unit))
++            (integer_value
++              (unit)))))
++      (map_entry
++        (map_key)
++        (color_value)))
++    (default_modifier))
++  (declaration
++    (variable_name)
++    (qualified_variable
++      (module_name)
++      (variable_value))
++    (global_modifier))
++  (function_statement
++    (name)
++    (parameters
++      (parameter
++        (variable_name))
++      (parameter
++        (variable_name)
++        (default_value
++          (plain_value))))
++    (block
++      (return_statement
++        (call_expression
++          (module_name)
++          (function_name)
++          (arguments
++            (variable_value)
++            (integer_value))))))
++  (mixin_statement
++    (name)
++    (parameters
++      (parameter
++        (variable_name))
++      (parameter
++        (variable_name)
++        (default_value
++          (plain_value))))
++    (block
++      (declaration
++        (property_name)
++        (call_expression
++          (function_name)
++          (arguments
++            (variable_value)
++            (named_argument
++              (argument_name)
++              (plain_value)))))
++      (media_statement
++        (feature_query
++          (feature_name)
++          (plain_value
++            (interpolated_identifier
++              (interpolation
++                (variable_value))
++              (identifier_fragment))))
++        (block
++          (at_rule
++            (at_keyword)))))))
++
++==============================
++Interpolated identifiers, strings and nesting
++==============================
++
++%interactive { cursor: pointer; }
++@each $key, $value in $palette {
++  .theme-#{$key} {
++    --color-#{$key}: $value;
++    content: "theme-#{$key}";
++    background: url("icons/#{$key}.svg");
++    margin: -#{$value};
++    font: { size: 1rem; weight: bold; }
++    > .child { @extend %interactive; }
++    &:hover { color: red; }
++  }
++}
++@if not $enabled { @warn "disabled"; }
++@keyframes fade {
++  0%, 50% { opacity: 0; }
++  100% { opacity: 1; }
++}
++
++---
++
++(stylesheet
++  (placeholder
++    (name)
++    (block
++      (declaration
++        (property_name)
++        (plain_value))))
++  (each_statement
++    (key)
++    (value)
++    (variable_value)
++    (block
++      (rule_set
++        (selectors
++          (class_selector
++            (class_name
++              (interpolated_identifier
++                (identifier_fragment)
++                (interpolation
++                  (variable_value))))))
++        (block
++          (declaration
++            (property_name
++              (interpolated_identifier
++                (identifier_fragment)
++                (interpolation
++                  (variable_value))))
++            (variable_value))
++          (declaration
++            (property_name)
++            (string_value
++              (interpolation
++                (variable_value))))
++          (declaration
++            (property_name)
++            (call_expression
++              (function_name)
++              (arguments
++                (string_value
++                  (interpolation
++                    (variable_value))))))
++          (declaration
++            (property_name)
++            (unary_expression
++              (interpolation
++                (variable_value))))
++          (nested_declaration
++            (property_name)
++            (block
++              (declaration
++                (property_name)
++                (integer_value
++                  (unit)))
++              (declaration
++                (property_name)
++                (plain_value))))
++          (rule_set
++            (selectors
++              (child_selector
++                (class_selector
++                  (class_name))))
++            (block
++              (extend_statement
++                (placeholder_selector
++                  (name)))))
++          (rule_set
++            (selectors
++              (pseudo_class_selector
++                (nesting_selector)
++                (class_name)))
++            (block
++              (declaration
++                (property_name)
++                (plain_value))))))))
++  (if_statement
++    (if_clause
++      (condition
++        (unary_expression
++          (variable_value)))
++      (block
++        (warn_statement
++          (string_value)))))
++  (keyframes_statement
++    (keyframes_name)
++    (keyframe_block_list
++      (keyframe_block
++        (integer_value
++          (unit))
++        (integer_value
++          (unit))
++        (block
++          (declaration
++            (property_name)
++            (integer_value))))
++      (keyframe_block
++        (integer_value
++          (unit))
++        (block
++          (declaration
++            (property_name)
++            (integer_value)))))))
++
++==============================
++Existing CSS values and escaped strings
++==============================
++
++.demo {
++  background: url(http://example.com/assets/icon.svg?variant=dark);
++  src: url(icons/icon.svg);
++  content: "a\"b # literal";
++  padding: 1px solid blue;
++}
++
++---
++
++(stylesheet
++  (rule_set
++    (selectors
++      (class_selector
++        (class_name)))
++    (block
++      (declaration
++        (property_name)
++        (call_expression
++          (function_name)
++          (arguments
++            (plain_value))))
++      (declaration
++        (property_name)
++        (call_expression
++          (function_name)
++          (arguments
++            (plain_value))))
++      (declaration
++        (property_name)
++        (string_value))
++      (declaration
++        (property_name)
++        (integer_value
++          (unit))
++        (plain_value)
++        (plain_value)))))
++
++==============================
++Unquoted URL boundaries and namespaced mixins
++==============================
++
++@namespace svg url(data:text/xml,svg);
++$url-kind: url;
++$path: "icon.svg";
++.example {
++  background: url(data:image/png;base64,AAAA);
++  background-image: url(//cdn.example.com/assets/icon.svg);
++  list-style-image: url(../assets/check.svg);
++  mask-image: url(./icons/check.svg#mark);
++  content: url(icons/#{$path});
++  src: URL(icons.svg);
++  @include cfg.theme(large);
++  --how: url;
++}
++$map: (url: path, data: text);
++
++---
++
++(stylesheet
++  (namespace_statement
++    (namespace_name)
++    (call_expression
++      (function_name)
++      (arguments
++        (plain_value))))
++  (declaration
++    (variable_name)
++    (plain_value))
++  (declaration
++    (variable_name)
++    (string_value))
++  (rule_set
++    (selectors
++      (class_selector
++        (class_name)))
++    (block
++      (declaration
++        (property_name)
++        (call_expression
++          (function_name)
++          (arguments
++            (plain_value))))
++      (declaration
++        (property_name)
++        (call_expression
++          (function_name)
++          (arguments
++            (plain_value))))
++      (declaration
++        (property_name)
++        (call_expression
++          (function_name)
++          (arguments
++            (plain_value))))
++      (declaration
++        (property_name)
++        (call_expression
++          (function_name)
++          (arguments
++            (plain_value))))
++      (declaration
++        (property_name)
++        (call_expression
++          (function_name)
++          (arguments
++            (plain_value
++              (interpolation
++                (variable_value))))))
++      (declaration
++        (property_name)
++        (call_expression
++          (function_name)
++          (arguments
++            (plain_value))))
++      (include_statement
++        (module_name)
++        (identifier)
++        (arguments
++          (argument
++            (argument_value
++              (plain_value)))))
++      (declaration
++        (property_name)
++        (plain_value))))
++  (declaration
++    (variable_name)
++    (map_value
++      (map_entry
++        (map_key)
++        (plain_value))
++      (map_entry
++        (map_key)
++        (plain_value)))))

@@ -16,7 +16,8 @@ const CONFIG = {
     "README.md",
     "CHANGELOG.md",
     "icon.svg",
-    "queries/svelte/loog.scm"
+    "queries/svelte/loog.scm",
+    "queries/svelte/loog-injections.scm"
   ],
   "sources": {
     "svelte": {
@@ -32,6 +33,7 @@ const CONFIG = {
     "svelte": {
       "source": "svelte",
       "path": "crates/tree-sitter-svelte",
+      "sourcePatch": "patches/svelte-entity-scanner.patch",
       "highlights": [
         {
           "path": "crates/tree-sitter-svelte/queries/htmlx/html/highlights.scm"
@@ -41,14 +43,6 @@ const CONFIG = {
         },
         {
           "path": "crates/tree-sitter-svelte/queries/highlights.scm"
-        }
-      ],
-      "injections": [
-        {
-          "path": "crates/tree-sitter-svelte/queries/htmlx/injections.scm"
-        },
-        {
-          "path": "crates/tree-sitter-svelte/queries/injections.scm"
         }
       ],
       "captureMap": {
@@ -127,6 +121,14 @@ for (const file of CONFIG.files) {
 
 const used = new Set();
 async function compile(name, grammar, directory, output) {
+  if (grammar.sourcePatch) {
+    const generated = path.join(work, 'generated', name);
+    fs.rmSync(generated, {recursive: true, force: true});
+    fs.mkdirSync(path.dirname(generated), {recursive: true});
+    fs.cpSync(await source(grammar.source), generated, {recursive: true});
+    execFileSync('git', ['-c', 'core.autocrlf=false', 'apply', '--whitespace=error', path.join(here, ...grammar.sourcePatch.split('/'))], {cwd: generated, stdio: 'inherit'});
+    directory = path.join(generated, ...grammar.path.split('/'));
+  }
   run(['build', '--wasm', '--output', output, directory]);
 }
 
@@ -170,6 +172,9 @@ for (const name of [...used].sort()) {
 }
 const license = found.has('NOASSERTION') ? 'NOASSERTION' : [...found].sort().join(' AND ');
 if (license !== manifest.license) throw new Error(`the sources are licensed ${license}, the manifest says ${manifest.license}; update the manifest`);
+for (const [name, grammar] of Object.entries(CONFIG.grammars)) {
+  if (grammar.sourcePatch) provenance.push(`- ${name} local grammar patch: ${grammar.sourcePatch}\n`);
+}
 fs.writeFileSync(path.join(folder, 'PROVENANCE.md'), `# ${manifest.name}\n\nBuilt from pinned sources with the Tree-sitter CLI.\n\n${provenance.join('')}`);
 
 // A .loogext is a gzip tar whose one root folder is the extension id.

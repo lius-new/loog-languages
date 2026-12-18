@@ -3,12 +3,16 @@
     {
       "name": "latex",
       "path": ".",
-      "file-types": [
-        "tex",
-        "sty",
-        "cls"
-      ],
-      "highlights": ["queries/latex/highlights.scm", "queries/latex/loog.scm"]
+      "file-types": ["tex", "sty", "cls"],
+      "highlights": ["queries/latex/highlights.scm", "queries/latex/loog.scm"],
+      "injections": "queries/latex/loog-injections.scm"
+    },
+    {
+      "name": "latex_math",
+      "scope": "source.latex_math",
+      "path": ".",
+      "file-types": [],
+      "highlights": "queries/latex_math/highlights.scm"
     }
   ]
 }

@@ -1,0 +1,53 @@
+====================
+Named option and size
+====================
+zone=api_limit:10m
+---
+(argument
+  (option
+    (option_name)
+    (option_content
+      (option_word)
+      (number))))
+
+=========================
+Quoted variable and escape
+=========================
+"$host/request\n"
+---
+(argument
+  (double_quoted
+    (variable_reference)
+    (double_text)
+    (escape_sequence)))
+
+===========================
+Unquoted URL with variables
+===========================
+https://$host$request_uri
+---
+(argument
+  (expanded
+    (expanded_text)
+    (variable_reference)
+    (variable_reference)))
+
+========================
+Explicit status argument
+========================
+=404
+---
+(argument
+  (status_code
+    (number)))
+
+====================
+Nested regex condition
+====================
+($request_method !~ ^(GET|HEAD|POST)$)
+---
+(argument
+  (condition_expression
+    (variable_reference)
+    (condition_operator)
+    (regex_argument)))

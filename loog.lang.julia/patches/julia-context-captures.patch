@@ -1,0 +1,36 @@
+diff --git a/queries/julia/highlights.scm b/queries/julia/highlights.scm
+--- a/queries/julia/highlights.scm
++++ b/queries/julia/highlights.scm
+@@ -121,20 +121,8 @@
+ ; -----------
+ ; Parameters
+ ; -----------
+-; Parameters now live in the signature's argument_list: plain identifiers,
+-; optional (assignment), splat (splat_expression) and typed (typed_expression).
+-
+-(argument_list
+-  (identifier) @variable.parameter)
+-
+-(argument_list
+-  (assignment . (identifier) @variable.parameter))
+-
+-(argument_list
+-  (splat_expression (identifier) @variable.parameter))
+-
+-(argument_list
+-  (typed_expression . (identifier) @variable.parameter))
++; Loog applies parameter captures only within signatures, short definitions,
++; and closure parameter lists in its context-specific supplement.
+ 
+ (arrow_function_expression
+   . (identifier) @variable.parameter) ; Single parameter arrow functions
+@@ -144,7 +132,8 @@
+ ; -----
+ 
+ ; Definitions — the type name(s) and supertype live in a type_head.
+-(type_head (_) @type)
++(type_head (identifier) @type)
++(type_head (binary_expression (identifier) @type))
+ 
+ ; Struct fields (in the body block).
+ (struct_definition

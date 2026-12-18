@@ -20,6 +20,13 @@ const CONFIG = {
     "queries/objc/loog.scm"
   ],
   "sources": {
+    "c-grammar": {
+      "licenses": ["LICENSE"],
+      "repository": "https://github.com/tree-sitter/tree-sitter-c",
+      "revision": "v0.23.4",
+      "url": "https://registry.npmjs.org/tree-sitter-c/-/tree-sitter-c-0.23.4.tgz",
+      "sha256": "31f07c7c29748a2cf93ac1e0e1363324689f5ebf39c5b012081cb677a1392f5a"
+    },
     "objc": {
       "licenses": [
         "LICENSE"
@@ -33,6 +40,8 @@ const CONFIG = {
     "objc": {
       "source": "objc",
       "path": ".",
+      "parserPatch": "patches/objc-foundation-parser.patch",
+      "parserAbi": 14,
       "highlights": [
         {
           "path": "queries/highlights.scm"
@@ -53,7 +62,8 @@ const CONFIG = {
     }
   },
   "patches": [
-    "patches/objc-highlights.patch"
+    "patches/objc-highlights.patch",
+    "patches/objc-default-identifiers.patch"
   ]
 };
 
@@ -124,6 +134,23 @@ for (const file of CONFIG.files) {
 
 const used = new Set();
 async function compile(name, grammar, directory, output) {
+  if (grammar.parserPatch) {
+    // The pinned Objective-C package-lock names tree-sitter-c 0.23.4.
+    // Regenerate from a private grammar copy with that verified dependency;
+    // no npm install or native dependency build is necessary.
+    const regenerated = path.join(work, 'regenerated', name);
+    fs.rmSync(regenerated, {recursive: true, force: true});
+    fs.mkdirSync(path.dirname(regenerated), {recursive: true});
+    fs.cpSync(directory, regenerated, {recursive: true});
+    used.add('c-grammar');
+    const dependencies = path.join(regenerated, 'node_modules');
+    fs.mkdirSync(dependencies, {recursive: true});
+    fs.cpSync(await source('c-grammar'), path.join(dependencies, 'tree-sitter-c'), {recursive: true});
+    execFileSync('git', ['apply', '--unsafe-paths', '--whitespace=error',
+      path.join(here, ...grammar.parserPatch.split('/'))], {cwd: regenerated, stdio: 'inherit'});
+    run(['generate', '--abi', String(grammar.parserAbi)], {cwd: regenerated});
+    directory = regenerated;
+  }
   run(['build', '--wasm', '--output', output, directory]);
 }
 

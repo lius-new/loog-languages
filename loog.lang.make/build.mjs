@@ -33,6 +33,8 @@ const CONFIG = {
     "make": {
       "source": "make",
       "path": ".",
+      "parserPatch": "patches/make-parser-context.patch",
+      "parserAbi": 14,
       "highlights": [
         {
           "path": "queries/highlights.scm"
@@ -51,7 +53,7 @@ const CONFIG = {
       }
     }
   },
-  "patches": []
+  "patches": ["patches/make-context-captures.patch"]
 };
 
 const here = import.meta.dirname;
@@ -121,6 +123,18 @@ for (const file of CONFIG.files) {
 
 const used = new Set();
 async function compile(name, grammar, directory, output) {
+  if (grammar.parserPatch) {
+    // Keep the verified upstream source cache intact. Regenerate only in a
+    // private copy using the package-lock-pinned Tree-sitter CLI.
+    const regenerated = path.join(work, 'regenerated', name);
+    fs.rmSync(regenerated, {recursive: true, force: true});
+    fs.mkdirSync(path.dirname(regenerated), {recursive: true});
+    fs.cpSync(directory, regenerated, {recursive: true});
+    execFileSync('git', ['apply', '--unsafe-paths', '--whitespace=error',
+      path.join(here, ...grammar.parserPatch.split('/'))], {cwd: regenerated, stdio: 'inherit'});
+    run(['generate', '--abi', String(grammar.parserAbi)], {cwd: regenerated});
+    directory = regenerated;
+  }
   run(['build', '--wasm', '--output', output, directory]);
 }
 

@@ -28,15 +28,6 @@
 
 (link_label) @property
 
-[
-  (list_marker_plus)
-  (list_marker_minus)
-  (list_marker_star)
-  (list_marker_dot)
-  (list_marker_parenthesis)
-  (thematic_break)
-  (block_continuation)
-  (block_quote_marker)
-] @operator
+(thematic_break) @punctuation
 
 (backslash_escape) @escape

@@ -1,0 +1,195 @@
+diff --git a/grammar.ts b/grammar.ts
+--- a/grammar.ts
++++ b/grammar.ts
+@@ -26,34 +26,22 @@ export = grammar({
+ 
+     array: ($) => seq("[", commaSep($._value), "]"),
+ 
+-    string: (_) => {
+-      const escape_sequence = seq(
+-        "\\",
+-        choice(
+-          /["'\\/bfnrtv]/,
+-          /u[0-9a-fA-F]{4}/,
+-          /x[0-9a-fA-F]{2}/,
+-          /\r?\n/  // Line continuation
+-        )
+-      );
+-      const double_quote = seq(
+-        '"',
+-        repChoice(
+-          escape_sequence,
+-          /[^"\\]+/
+-        ),
+-        '"'
+-      );
+-      const single_quote = seq(
+-        "'",
+-        repChoice(
+-          escape_sequence,
+-          /[^'\\]+/
+-        ),
+-        "'"
+-      );
+-      return token(choice(double_quote, single_quote));
+-    },
++    // Keep the original string spellings, but expose complete escape ranges
++    // independently. Immediate interior tokens and closing quotes prevent
++    // whitespace or comment extras from intervening within a string.
++    string: ($) => choice(
++      seq('"', repChoice($.escape_sequence, token.immediate(prec(1, /[^"\\]+/))), token.immediate('"')),
++      seq("'", repChoice($.escape_sequence, token.immediate(prec(1, /[^'\\]+/))), token.immediate("'"))
++    ),
++    escape_sequence: (_) => token.immediate(seq(
++      "\\",
++      choice(
++        /["'\\/bfnrtv]/,
++        /u[0-9a-fA-F]{4}/,
++        /x[0-9a-fA-F]{2}/,
++        /\r?\n/  // Line continuation
++      )
++    )),
+ 
+     number: (_) => {
+       const hex_digit = /[0-9a-fA-F]+/;
+diff --git a/grammar.js b/grammar.js
+--- a/grammar.js
++++ b/grammar.js
+@@ -16,13 +16,12 @@ module.exports = grammar({
+             return token(seq(identifier_start, repeat(identifier_part)));
+         },
+         array: ($) => seq("[", (0, utils_1.commaSep)($._value), "]"),
+-        string: (_) => {
+-            const escape_sequence = seq("\\", choice(/["'\\/bfnrtv]/, /u[0-9a-fA-F]{4}/, /x[0-9a-fA-F]{2}/, /\r?\n/ // Line continuation
+-            ));
+-            const double_quote = seq('"', (0, utils_1.repChoice)(escape_sequence, /[^"\\]+/), '"');
+-            const single_quote = seq("'", (0, utils_1.repChoice)(escape_sequence, /[^'\\]+/), "'");
+-            return token(choice(double_quote, single_quote));
+-        },
++        // Keep the original string spellings, but expose complete escape ranges
++        // independently. Immediate interior tokens and closing quotes prevent
++        // whitespace or comment extras from intervening within a string.
++        string: ($) => choice(seq('"', (0, utils_1.repChoice)($.escape_sequence, token.immediate(prec(1, /[^"\\]+/))), token.immediate('"')), seq("'", (0, utils_1.repChoice)($.escape_sequence, token.immediate(prec(1, /[^'\\]+/))), token.immediate("'"))),
++        escape_sequence: (_) => token.immediate(seq("\\", choice(/["'\\/bfnrtv]/, /u[0-9a-fA-F]{4}/, /x[0-9a-fA-F]{2}/, /\r?\n/ // Line continuation
++        ))),
+         number: (_) => {
+             const hex_digit = /[0-9a-fA-F]+/;
+             const hex_int = seq("0", /[xX]/, hex_digit);
+diff --git a/test/corpus/strings.txt b/test/corpus/strings.txt
+--- a/test/corpus/strings.txt
++++ b/test/corpus/strings.txt
+@@ -29,7 +29,9 @@ String with escape sequences
+ ---
+ 
+ (file
+-  (string))
++  (string
++    (escape_sequence)
++    (escape_sequence)))
+ 
+ ==================
+ String with unicode escape
+@@ -40,7 +42,8 @@ String with unicode escape
+ ---
+ 
+ (file
+-  (string))
++  (string
++    (escape_sequence)))
+ 
+ ==================
+ String with hex escape
+@@ -51,7 +54,8 @@ String with hex escape
+ ---
+ 
+ (file
+-  (string))
++  (string
++    (escape_sequence)))
+ 
+ ==================
+ Multiline string with backslash continuation
+@@ -64,7 +68,9 @@ string"
+ ---
+ 
+ (file
+-  (string))
++  (string
++    (escape_sequence)
++    (escape_sequence)))
+ 
+ ==================
+ String with escaped quotes
+@@ -75,7 +81,9 @@ String with escaped quotes
+ ---
+ 
+ (file
+-  (string))
++  (string
++    (escape_sequence)
++    (escape_sequence)))
+ 
+ ==================
+ Single quote string with escaped quote
+@@ -86,4 +94,33 @@ Single quote string with escaped quote
+ ---
+ 
+ (file
+-  (string))
+\ No newline at end of file
++  (string
++    (escape_sequence)))
++
++==================
++Escaped keys and comment-like literal content
++==================
++
++{"key\u0041": 'text\x41', "// quoted": "/* not a comment */", escapes: '\u00e9 \x41 \n \t \' \\',}
++
++---
++
++(file
++  (object
++    (member
++      name: (string
++        (escape_sequence))
++      value: (string
++        (escape_sequence)))
++    (member
++      name: (string)
++      value: (string))
++    (member
++      name: (identifier)
++      value: (string
++        (escape_sequence)
++        (escape_sequence)
++        (escape_sequence)
++        (escape_sequence)
++        (escape_sequence)
++        (escape_sequence)))))
+diff --git a/test/corpus/edge-cases.txt b/test/corpus/edge-cases.txt
+--- a/test/corpus/edge-cases.txt
++++ b/test/corpus/edge-cases.txt
+@@ -31,7 +31,8 @@ Object with all JSON5 features
+     (comment)
+     (member
+       name: (identifier)
+-      value: (string))
++      value: (string
++        (escape_sequence)))
+     (comment)
+     (member
+       name: (identifier)
+@@ -109,9 +110,9 @@ Empty object with comments
+ 
+ ==================
+ Array with only trailing comma
+-==================
+ :error
++==================
+ 
+ [,]
+ 
+----
+\ No newline at end of file
++---

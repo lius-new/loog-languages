@@ -1,0 +1,21 @@
+diff --git a/grammar.js b/grammar.js
+--- a/grammar.js
++++ b/grammar.js
+@@ -64,7 +64,7 @@ module.exports = grammar({
+     _inline_pair: $ => seq(choice($.dotted_key, $._key), '=', $._inline_value),
+ 
+     _key: $ => choice($.bare_key, $.quoted_key),
+-    dotted_key: $ => seq(choice($.dotted_key, $._key), '.', $._key),
++    dotted_key: $ => seq($._key, repeat1(seq('.', $._key))),
+     bare_key: $ => /[A-Za-z0-9_-]+/,
+     quoted_key: $ => choice($._basic_string, $._literal_string),
+ 
+@@ -120,7 +120,7 @@ module.exports = grammar({
+       ),
+     escape_sequence: $ =>
+       token.immediate(/\\([btnfr"\\]|u[0-9a-fA-F]{4}|U[0-9a-fA-F]{8})/),
+-    _escape_line_ending: $ => token.immediate(seq(/\\/, newline)),
++    _escape_line_ending: $ => token.immediate(seq(/\\[ \t]*/, newline, /[ \t\r\n]*/)),
+     _literal_string: $ =>
+       seq(
+         '\'',

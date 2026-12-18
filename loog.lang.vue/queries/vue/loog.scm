@@ -8,13 +8,22 @@
 ; The quotes belong to the attribute value string.
 (quoted_attribute_value) @string
 
-; Shorthand directives: ":" is v-bind, "@" is v-on, "#" is v-slot, so they get
-; the same class as the long v-* names.
-(directive_attribute [":" "@" "#"] @keyword)
+; Both complete directive names and shorthand prefixes are attributes. The
+; colon introducing the argument of a long directive is a separator.
+(directive_name) @attribute
+(directive_attribute [":" "." "@" "#"] @attribute)
+(directive_attribute (directive_name) ":" @punctuation)
 
 ; The argument of a directive (:class, @click, #default, v-model:done) names
 ; an attribute or event; it was an ordinary variable.
 (directive_attribute (directive_value) @attribute)
+(directive_modifiers "." @punctuation)
+(directive_modifier) @attribute
+(dynamic_directive_value ["[" "]"] @punctuation)
+(dynamic_directive_inner_value) @variable
+
+(attribute "=" @operator)
+(directive_attribute "=" @operator)
 
 ; {{ expr }} delimiters.
 (interpolation ["{{" "}}"] @punctuation)

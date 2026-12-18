@@ -59,6 +59,7 @@ const here = import.meta.dirname;
 const manifest = JSON.parse(fs.readFileSync(path.join(here, 'manifest.json'), 'utf8'));
 const work = path.join(here, '.work'), dist = path.join(here, 'dist');
 const cli = path.join(here, 'node_modules', 'tree-sitter-cli', 'cli.js');
+const grammarPatch = 'patches/kotlin-syntax-roles.patch';
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const run = (args, options = {}) => execFileSync(process.execPath, [cli, ...args], {stdio: 'inherit', ...options});
 
@@ -122,7 +123,20 @@ for (const file of CONFIG.files) {
 
 const used = new Set();
 async function compile(name, grammar, directory, output) {
-  run(['build', '--wasm', '--output', output, directory]);
+  // Preserve the verified archive. Generate the augmented syntax metadata and
+  // string/ import tokens in an isolated copy of the pinned grammar.
+  const patched = fs.mkdtempSync(path.join(work, `${name}-patched-`));
+  try {
+    fs.cpSync(directory, patched, {recursive: true});
+    const patchText = fs.readFileSync(path.join(here, grammarPatch), 'utf8').replace(/\r\n/g, '\n');
+    execFileSync('git', ['apply', '--unsafe-paths', '--whitespace=error', '-'], {
+      cwd: patched, input: patchText, stdio: ['pipe', 'inherit', 'inherit']
+    });
+    run(['generate', '--abi', '14'], {cwd: patched});
+    run(['build', '--wasm', '--output', output, patched]);
+  } finally {
+    fs.rmSync(patched, {recursive: true, force: true});
+  }
 }
 
 for (const [name, grammar] of Object.entries(CONFIG.grammars)) {

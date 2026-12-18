@@ -41,6 +41,7 @@ const CONFIG = {
     "graphql": {
       "source": "graphql",
       "path": ".",
+      "grammarOverlay": "local/grammar-overlay.cjs",
       "highlights": [
         {
           "source": "helix",
@@ -122,12 +123,34 @@ async function compile(name, grammar, directory, output) {
   run(['build', '--wasm', '--output', output, directory]);
 }
 
+function prepareGrammar(name, grammar, directory) {
+  if (!grammar.grammarOverlay) return directory;
+  // Regenerate only the isolated copy of the verified pinned grammar.
+  const generated = path.join(work, 'generated', name);
+  fs.rmSync(generated, {recursive: true, force: true});
+  fs.mkdirSync(path.dirname(generated), {recursive: true});
+  fs.cpSync(directory, generated, {recursive: true});
+  fs.copyFileSync(path.join(generated, 'grammar.js'), path.join(generated, 'grammar-upstream.js'));
+  fs.copyFileSync(path.join(here, grammar.grammarOverlay), path.join(generated, 'grammar.js'));
+  // This older upstream predates the CLI's tree-sitter.json format. Give the
+  // generated copy its own CLI metadata so it does not read Loog's manifest
+  // of the same filename in the parent plugin directory.
+  const upstreamPackage = JSON.parse(fs.readFileSync(path.join(generated, 'package.json'), 'utf8'));
+  fs.writeFileSync(path.join(generated, 'tree-sitter.json'), JSON.stringify({
+    grammars: [{name, camelcase: 'GraphQL', scope: `source.${name}`, path: '.'}],
+    metadata: {version: upstreamPackage.version, license: upstreamPackage.license},
+    bindings: {}
+  }, null, 2) + '\n');
+  run(['generate', '--abi', '14'], {cwd: generated});
+  return generated;
+}
+
 for (const [name, grammar] of Object.entries(CONFIG.grammars)) {
   used.add(grammar.source);
   const directory = path.join(await source(grammar.source), ...grammar.path.split('/'));
   if (!fs.existsSync(path.join(directory, 'src', 'parser.c'))) throw new Error(`${name}: the source has no src/parser.c`);
   const output = path.join(folder, `tree-sitter-${name}.wasm`);
-  await compile(name, grammar, directory, output);
+  await compile(name, grammar, prepareGrammar(name, grammar, directory), output);
 
   for (const kind of ['highlights', 'injections']) {
     const references = grammar[kind] ?? [];

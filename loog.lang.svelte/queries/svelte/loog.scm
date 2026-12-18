@@ -12,3 +12,16 @@
 (doctype "<!" @punctuation)
 (doctype "doctype" @keyword)
 (doctype ">" @punctuation)
+
+; Keep markup tag names, directive targets, and their structural delimiters
+; distinct from the keywords and embedded expression text.
+(tag_name) @tag
+(tag_name (tag_namespace) @tag ":" @tag (tag_local_name) @tag)
+(attribute_identifier) @attribute
+(attribute "=" @operator)
+
+[(block_open) (block_close) (block_sigil)] @punctuation
+"as" @keyword
+
+(each_block "(" @punctuation ")" @punctuation)
+(each_block "," @punctuation)

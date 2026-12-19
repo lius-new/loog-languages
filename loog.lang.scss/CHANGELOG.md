@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.12
+
+- Refined the highlighting queries so more token classes are captured. The build now applies the grammar patch the package carries.
+
 ## 0.1.11
 
 - The extension now lives in the loog-languages repository, in its own folder, and is registered from there; what it contains did not change.

@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "loog.lang.vue",
-  "version": "0.1.11",
+  "version": "0.1.12",
   "name": "Vue Language",
   "publisher": "Loog",
   "description": "Syntax highlighting for Vue.",

@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "loog.lang.dockerfile",
-  "version": "0.1.11",
+  "version": "0.1.12",
   "name": "Dockerfile Language",
   "publisher": "Loog",
   "description": "Syntax highlighting for Dockerfile.",

@@ -47,6 +47,9 @@ const CONFIG = {
 };
 
 const here = import.meta.dirname;
+// Inside this repository git skips patch targets under the ignored .work folder without
+// failing; keeping repository discovery out of the package makes every patch really apply.
+process.env.GIT_CEILING_DIRECTORIES = here;
 const manifest = JSON.parse(fs.readFileSync(path.join(here, 'manifest.json'), 'utf8'));
 const work = path.join(here, '.work'), dist = path.join(here, 'dist');
 const grammarPatch = path.join('patches', 'yaml-invalid-mapping-tail.patch');

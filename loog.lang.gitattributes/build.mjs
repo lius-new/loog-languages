@@ -114,7 +114,17 @@ async function compile(name, grammar, directory, output) {
   try {
     fs.cpSync(directory, grammarWork, {recursive: true});
     execFileSync('git', ['apply', '--unsafe-paths', '--whitespace=error',
-      path.join(here, 'patches', 'gitattributes-quoted-path.patch')], {cwd: grammarWork, stdio: 'inherit'});
+      path.join(here, 'patches', 'gitattributes-quoted-path.patch')],
+    // Inside this repository git skips ignored .work files without failing;
+    // keeping repository discovery out of the package makes the patch really apply.
+    {cwd: grammarWork, stdio: 'inherit', env: {...process.env, GIT_CEILING_DIRECTORIES: here}});
+    // Without its own configuration the CLI would read the plugin's Loog descriptor from a parent folder.
+    if (!fs.existsSync(path.join(grammarWork, 'tree-sitter.json'))) {
+      fs.writeFileSync(path.join(grammarWork, 'tree-sitter.json'), JSON.stringify({
+        grammars: [{name, path: '.'}],
+        metadata: {version: '0.0.0'},
+      }));
+    }
     run(['generate'], {cwd: grammarWork});
     run(['build', '--wasm', '--output', output, grammarWork]);
   } finally {

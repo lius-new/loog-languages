@@ -57,6 +57,9 @@ const CONFIG = {
 };
 
 const here = import.meta.dirname;
+// Inside this repository git skips patch targets under the ignored .work folder without
+// failing; keeping repository discovery out of the package makes every patch really apply.
+process.env.GIT_CEILING_DIRECTORIES = here;
 const manifest = JSON.parse(fs.readFileSync(path.join(here, 'manifest.json'), 'utf8'));
 const work = path.join(here, '.work'), dist = path.join(here, 'dist');
 const cli = path.join(here, 'node_modules', 'tree-sitter-cli', 'cli.js');
@@ -130,8 +133,18 @@ async function compile(name, grammar, directory, output) {
     fs.rmSync(regenerated, {recursive: true, force: true});
     fs.mkdirSync(path.dirname(regenerated), {recursive: true});
     fs.cpSync(directory, regenerated, {recursive: true});
+    // Inside this repository git skips ignored .work files without failing;
+    // keeping repository discovery out of the package makes the patch really apply.
     execFileSync('git', ['apply', '--unsafe-paths', '--whitespace=error',
-      path.join(here, ...grammar.parserPatch.split('/'))], {cwd: regenerated, stdio: 'inherit'});
+      path.join(here, ...grammar.parserPatch.split('/'))],
+    {cwd: regenerated, stdio: 'inherit', env: {...process.env, GIT_CEILING_DIRECTORIES: here}});
+    // Without its own configuration the CLI would read the plugin's Loog descriptor from a parent folder.
+    if (!fs.existsSync(path.join(regenerated, 'tree-sitter.json'))) {
+      fs.writeFileSync(path.join(regenerated, 'tree-sitter.json'), JSON.stringify({
+        grammars: [{name, path: '.'}],
+        metadata: {version: '0.0.0'},
+      }));
+    }
     run(['generate', '--abi', String(grammar.parserAbi)], {cwd: regenerated});
     directory = regenerated;
   }

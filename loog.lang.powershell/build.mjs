@@ -123,7 +123,13 @@ async function compile(name, grammar, directory, output) {
   fs.mkdirSync(path.dirname(generated), {recursive: true});
   fs.cpSync(directory, generated, {recursive: true});
   execFileSync('git', ['-c', 'core.autocrlf=false', 'apply', '--whitespace=error',
-    path.join(here, grammar.sourcePatch)], {cwd: generated, stdio: 'inherit'});
+    path.join(here, grammar.sourcePatch)], {
+    cwd: generated,
+    stdio: 'inherit',
+    // Inside this repository git skips the ignored .work files without failing;
+    // keeping repository discovery out of the package makes the patch really apply.
+    env: {...process.env, GIT_CEILING_DIRECTORIES: here},
+  });
   const corpus = path.join(generated, 'test', 'corpus');
   fs.mkdirSync(corpus, {recursive: true});
   fs.cpSync(path.join(generated, 'corpus'), corpus, {recursive: true});

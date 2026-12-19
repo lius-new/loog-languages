@@ -13,6 +13,7 @@
   "readme": "README.md",
   "changelog": "CHANGELOG.md",
   "engines": { "loog": ">=0.1.8" },
+  "recommends": ["loog.lang.html", "loog.lang.yaml", "loog.lang.toml", "loog.lang.bash", "loog.lang.json"],
   "contributes": {
     "highlight": [{ "id": "loog.lang.markdown.grammar", "path": "tree-sitter.json" }]
   }

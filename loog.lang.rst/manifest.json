@@ -22,6 +22,7 @@
   "engines": {
     "loog": ">=0.1.8"
   },
+  "recommends": ["loog.lang.bash", "loog.lang.python", "loog.lang.json", "loog.lang.yaml", "loog.lang.html", "loog.lang.latex"],
   "contributes": {
     "highlight": [
       {

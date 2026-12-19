@@ -21,6 +21,7 @@
   "engines": {
     "loog": ">=0.1.8"
   },
+  "recommends": ["loog.lang.html", "loog.lang.javascript", "loog.lang.typescript", "loog.lang.css", "loog.lang.scss"],
   "contributes": {
     "highlight": [
       {

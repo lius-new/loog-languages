@@ -31,3 +31,15 @@
   [(quoted_attribute_value (attribute_value) @injection.content) (attribute_value) @injection.content])
  (#eq? @_name "style")
  (#set! injection.language "css"))
+
+; A top-level custom block (<i18n lang="json">, <docs lang="markdown">) declares
+; its language like script and style do. Its text is parsed as one document;
+; only blocks that name a language are injected, and an unknown name is ignored.
+((document
+   (element
+     (start_tag
+       (attribute (attribute_name) @_name
+         [(quoted_attribute_value (attribute_value) @injection.language) (attribute_value) @injection.language]))
+     (text) @injection.content))
+ (#eq? @_name "lang")
+ (#set! injection.combined))
